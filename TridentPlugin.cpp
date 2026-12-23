@@ -12,8 +12,8 @@ constexpr int preFactor=2;
 #else
 constexpr int preFactor=1;
 #endif
-const char* names[count]={"AMERICAN DIAMOND","VELOCIRAPTOR","BOUTIQUE HIGH GAIN"};
-const char* voices[count]={"Modern","Modded 80s","High gain"};
+const char* names[count]={"AMERICAN DIAMOND","VELOCIRAPTOR","EMERALD"};
+const char* voices[count]={"Modern","Modded 80s","Modern 50W"};
 const Colour colours[count]={Colour(0xffbb6260),Colour(0xffdca766),Colour(0xff68b8a7)};
 String id(int i,const char* key){return "lane"+String(i+1)+"_"+key;}
 class Trident final:public AudioProcessor {
@@ -59,7 +59,7 @@ class Trident final:public AudioProcessor {
  AudioBuffer<float> dry,scratch;
  int capacity=0;
  using Raw=std::atomic<float>*;
- struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost;};
+ struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost,resonance,emeraldBoutique;};
  std::array<Parameters,count> params;
  Raw output=nullptr,inputTrim=nullptr;
  SmoothedValue<float> outputGain;
@@ -72,7 +72,7 @@ class Trident final:public AudioProcessor {
    auto name=[&](const char* field){return String(names[i])+" "+field;};
    auto knob=[&](const char* field,float value){number(id(i,field),name(field),0,1,value);};
    auto flag=[&](const char* field,bool value){p.add(std::make_unique<AudioParameterBool>(ParameterID{id(i,field),1},name(field),value));};
-   knob("Gain",.65f);knob("Bass",.5f);knob("Mid",.5f);knob("Treble",.5f);knob("Master",.35f);number(id(i,"Presence"),name(i==2?"Cut":"Presence"),0,1,i==2?0.f:.5f);
+   knob("Gain",.65f);knob("Bass",.5f);knob("Mid",.5f);knob("Treble",.5f);knob("Master",.35f);number(id(i,"Presence"),name("Presence"),0,1,.5f);if(i==2){knob("Resonance",.5f);flag("Boutique voice",false);}
    if(i==1)flag("Boost",false);
    flag("On",true);flag("Solo",false);flag("Invert",false);flag("Cab bypass",false);
    p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Input"),1},name("Input"),StringArray{"Mono","Left","Right"},0));
@@ -87,7 +87,7 @@ class Trident final:public AudioProcessor {
  Settings get(int i) const {
   const auto& p=params[i];Settings s;
   s.gain=*p.gain;s.bass=*p.bass;s.mid=*p.mid;s.treble=*p.treble;s.master=*p.master;s.presence=*p.presence;
-  s.enabled=*p.enabled>.5f;s.solo=*p.solo>.5f;s.polarity=*p.polarity>.5f;s.bypassCab=*p.bypassCab>.5f;s.boost=p.boost&&p.boost->load()>.5f;
+  s.enabled=*p.enabled>.5f;s.solo=*p.solo>.5f;s.polarity=*p.polarity>.5f;s.bypassCab=*p.bypassCab>.5f;s.boost=p.boost&&p.boost->load()>.5f;s.resonance=p.resonance?p.resonance->load():.5;s.emeraldBoutique=p.emeraldBoutique&&p.emeraldBoutique->load()>.5f;
   s.input=static_cast<Input>(int(p.input->load()));s.level=*p.level;s.pan=*p.pan;s.hp=*p.hp;s.lp=*p.lp;s.delayMs=*p.delay;
   return s;
  }
@@ -120,7 +120,7 @@ public:
  Trident():AudioProcessor(BusesProperties().withInput("Input",AudioChannelSet::stereo(),true).withOutput("Output",AudioChannelSet::stereo(),true)){
   for(int i=0;i<count;++i){
    auto r=[&](const char* k){return state.getRawParameterValue(id(i,k));};
-   params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr};
+   params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr,i==2?r("Resonance"):nullptr,i==2?r("Boutique voice"):nullptr};
   }
   output=state.getRawParameterValue("output");inputTrim=state.getRawParameterValue("input");
  }
@@ -150,7 +150,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.0 2x":"TRIDENT 0.1.0";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.1 2x":"TRIDENT 0.1.1";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -160,10 +160,10 @@ public:
   using SA=AP::SliderAttachment;using BA=AP::ButtonAttachment;using CA=AP::ComboBoxAttachment;
   Trident& owner;
   struct Dial {Label label;Slider slider;std::unique_ptr<SA> attach;};
-  struct Strip {std::array<Dial,6> amps;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA;};
+  struct Strip {std::array<Dial,6> amps;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"},emeraldBoutique{"Boutique"};ComboBox input;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA,emeraldVoiceA;std::unique_ptr<CA> inputA;};
   std::array<Strip,count> strips;Dial input,output;std::unique_ptr<FileChooser> chooser;
   Editor(Trident& p):AudioProcessorEditor(p),owner(p){
-   setSize(1050,670);
+   setSize(1050,749);
    setColour(Slider::textBoxTextColourId,Colour(0xffe3e2dc));
    setColour(Slider::textBoxBackgroundColourId,Colour(0xff161c20));
    setColour(Slider::textBoxOutlineColourId,Colour(0xff49525b));
@@ -178,10 +178,11 @@ public:
    const char* mixFields[]={"HP","LP","Delay","Pan","Level"};
    const char* mixLabels[]={"HP Hz","LP Hz","Align ms","Pan","Level dB"};
    for(int i=0;i<count;++i){
-    auto& s=strips[i];for(int k=0;k<6;++k)dial(s.amps[k],id(i,ampFields[k]),i==2&&k==5?"Cut":ampFields[k],colours[i]);
+    auto& s=strips[i];for(int k=0;k<6;++k)dial(s.amps[k],id(i,ampFields[k]),ampFields[k],colours[i]);
     for(int k=0;k<5;++k)dial(s.mix[k],id(i,mixFields[k]),mixLabels[k],colours[i],k==4);
     s.onA=std::make_unique<BA>(p.state,id(i,"On"),s.on);s.soloA=std::make_unique<BA>(p.state,id(i,"Solo"),s.solo);s.invertA=std::make_unique<BA>(p.state,id(i,"Invert"),s.invert);s.bypassA=std::make_unique<BA>(p.state,id(i,"Cab bypass"),s.cabBypass);
     for(auto* item:{&s.on,&s.solo,&s.invert,&s.cabBypass})addAndMakeVisible(*item);
+    if(i==2){dial(s.resonance,id(i,"Resonance"),"Resonance",colours[i]);s.emeraldVoiceA=std::make_unique<BA>(p.state,id(i,"Boutique voice"),s.emeraldBoutique);addAndMakeVisible(s.emeraldBoutique);}
     if(i==1){s.boostA=std::make_unique<BA>(p.state,id(i,"Boost"),s.boost);addAndMakeVisible(s.boost);}
     s.input.addItemList(StringArray{"Mono sum","Left input","Right input"},1);s.inputA=std::make_unique<CA>(p.state,id(i,"Input"),s.input);addAndMakeVisible(s.input);
     s.file.setColour(Label::textColourId,Colour(0xffaab8bb));s.file.setJustificationType(Justification::centredLeft);addAndMakeVisible(s.file);addAndMakeVisible(s.load);
@@ -198,13 +199,13 @@ public:
    g.fillAll(Colour(0xff11161a));g.setColour(Colour(0xffe5dfd2));g.setFont(FontOptions(30.f,Font::bold));g.drawText("TRIDENT",24,10,230,44,Justification::centredLeft);
    g.setFont(FontOptions(13.f));g.setColour(Colour(0xffa7b2b5));g.drawText(preFactor==2?"PARALLEL AMP MIXER / LIGHT / 2X PRE":"PARALLEL AMP MIXER / LIGHT / 1X",25,52,330,20,Justification::centredLeft);
    for(int i=0;i<count;++i){
-    int x=18+i*340;auto r=Rectangle<float>(float(x),90,334,561);
+    int x=18+i*340;auto r=Rectangle<float>(float(x),90,334,640);
     g.setColour(Colour(0xff20282d));g.fillRoundedRectangle(r,8);g.setColour(colours[i].withAlpha(.5f));g.drawRoundedRectangle(r,8,1);
     g.setColour(colours[i]);g.fillRoundedRectangle(Rectangle<float>(float(x+10),100,314,5),2);
     g.setFont(FontOptions(17.f,Font::bold));g.drawText(names[i],x+10,112,314,25,Justification::centred);
     g.setFont(FontOptions(13.f));g.setColour(Colour(0xffaab5b8));g.drawText(voices[i],x+10,138,314,20,Justification::centred);
-    g.setColour(Colour(0xff141b20));g.fillRoundedRectangle(Rectangle<float>(float(x+10),350,314,290),6);
-    g.setColour(colours[i]);g.setFont(FontOptions(12.f,Font::bold));g.drawText("CABINET / BLEND",x+22,358,200,19,Justification::centredLeft);
+    g.setColour(Colour(0xff141b20));g.fillRoundedRectangle(Rectangle<float>(float(x+10),429,314,290),6);
+    g.setColour(colours[i]);g.setFont(FontOptions(12.f,Font::bold));g.drawText("CABINET / BLEND",x+22,437,200,19,Justification::centredLeft);
    }
   }
   void resized()override{
@@ -214,11 +215,11 @@ public:
     auto& s=strips[i];int x=18+i*340;
     s.on.setBounds(x+15,162,62,24);s.solo.setBounds(x+81,162,64,24);s.input.setBounds(x+152,160,165,28);
     if(i==1){s.input.setBounds(x+212,160,105,28);s.boost.setBounds(x+143,162,68,24);}
-    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,190+(k/3)*77,100,76});
-    s.load.setBounds(x+22,382,78,28);s.file.setBounds(x+108,382,200,28);
-    s.cabBypass.setBounds(x+22,414,112,24);s.invert.setBounds(x+142,414,55,24);
-    for(int k=0;k<4;++k)place(s.mix[k],{x+21+(k%2)*99,448+(k/2)*89,96,86});
-    place(s.mix[4],{x+229,448,81,176});
+    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,190+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,344,100,76});s.emeraldBoutique.setBounds(x+133,369,136,27);}
+    s.load.setBounds(x+22,461,78,28);s.file.setBounds(x+108,461,200,28);
+    s.cabBypass.setBounds(x+22,493,112,24);s.invert.setBounds(x+142,493,55,24);
+    for(int k=0;k<4;++k)place(s.mix[k],{x+21+(k%2)*99,527+(k/2)*89,96,86});
+    place(s.mix[4],{x+229,527,81,176});
    }
   }
  };

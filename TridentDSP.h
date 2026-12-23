@@ -17,8 +17,8 @@ inline std::array<float,2> pan(float p,float db,bool stereo) {
  return {gain*std::cos(angle),gain*std::sin(angle)};
 }
 struct Settings {
- double gain=.65,bass=.5,mid=.5,treble=.5,master=.35,presence=.5;
- bool enabled=true,solo=false,polarity=false,bypassCab=false,boost=false;
+ double gain=.65,bass=.5,mid=.5,treble=.5,master=.35,presence=.5,resonance=.5;
+ bool enabled=true,solo=false,polarity=false,bypassCab=false,boost=false,emeraldBoutique=false;
  Input input=Input::Mono;
  float level=-9.f,pan=0.f,hp=70.f,lp=10000.f,delayMs=0.f;
 };
@@ -28,9 +28,11 @@ inline Controls ampControls(int id,const Settings& s,bool iron=true) {
  c.light=true;c.feedbackPredictor=true;c.reactiveLoad=ReactiveLoad::I;c.gain=s.gain;c.bass=s.bass;c.mid=s.mid;c.treble=s.treble;c.master=s.master;c.presence=s.presence;
  if(id==0){c.preamp=PreampModel::AmericanDiamond;c.rectoVoice=AmericanDiamondVoice::EarlyRed;}
  else if(id==1){c.preamp=PreampModel::BritishGold;c.joseArchitecture=BritishGoldArchitecture::Velociraptor;c.velociraptor={s.boost,false,VelociraptorVoicing::Modded80s,false,false};c.marshallModern=true;c.joseEra=JoseEra::Open;c.kongTight=false;}
- else {c.preamp=PreampModel::BritishDiamond;c.ac50.architecture=4;c.ac50.masterBypass=false;c.joseGain2=0.;c.ac50.boutiqueMidR=boutiqueMidResistance(s.mid);c.ac50CutEnabled=true;c.ac50Cut=std::clamp(s.presence,0.,1.);}
+ else {c.preamp=PreampModel::Emerald;c.emeraldVoice=s.emeraldBoutique?EmeraldVoice::Boutique:EmeraldVoice::HighGain;c.resonance=s.resonance;
+  // Fixed physical feedback resistor near midpoint of Modern damping range.
+  c.diamondFeedbackR=115000.;c.diamondPresenceC=330e-9;c.diamondResonanceC=4.7e-9;}
  // Match UHG Power-edition iron families. Keep legacy supply and bias.
- if(iron){c.transformerTrial=true;c.ironProfileOverride=id==2?4:5;c.ironParasitics=true;c.ironLeakageH=id==2?.012:.00797;}
+ if(iron){c.transformerTrial=true;c.ironProfileOverride=id==2?3:5;c.ironParasitics=true;c.ironLeakageH=id==2?.0065:.00797;}
  return c;
 }
 // One mono amp path per lane. No worker threads, duplicated stereo amp paths,
@@ -39,7 +41,7 @@ inline Controls ampControls(int id,const Settings& s,bool iron=true) {
 // Preserve the same UHG solvers, AA mode, FIR, and output DC filter.
 struct AmpLane {
  LightEngine pre,power;
- processing::Resampler up,mid,midSecond;
+ processing::Resampler up,mid;
  int lane=0,factor=1; double dc=0,alpha=0;
  bool iron=true;
  struct AAScope {int previous=aaTrial;AAScope(){aaTrial=1;}~AAScope(){aaTrial=previous;}};
@@ -50,22 +52,19 @@ struct AmpLane {
  }
  void prepare(double rate,int id,const Settings& s,int preFactor=1,bool useIron=true){
   iron=useIron;factor=preFactor==2?2:1;set(id,s);
-  up=processing::Resampler{};mid=processing::Resampler{};midSecond=processing::Resampler{};
+  up=processing::Resampler{};mid=processing::Resampler{};
   pre.prepare(rate*factor);power.prepare(rate);dc=0;alpha=1-std::exp(-2*processing::pi*8/rate);
   AAScope aa;for(int i=0;i<int(rate*.025);++i)tickScoped(0.);
  }
  double tickScoped(double x){
-  const bool dual=lane==2;
   realtimeOptTrial=15u;stageOptTrial=7u;
-  double v=0,normal=0;
-  if(factor==1){v=pre.step(x,false,true);if(dual)normal=pre.ac50Preamp.strayNormal;}
+  double v=0;
+  if(factor==1)v=pre.step(x,false,true);
   else{
-   double u[2]{},other[2]{};int j=0;
-   up.up(x,[&](double a){u[j]=pre.step(a,false,true);if(dual)other[j]=pre.ac50Preamp.strayNormal;++j;});
+   double u[2]{};int j=0;
+   up.up(x,[&](double a){u[j++]=pre.step(a,false,true);});
    mid.down(u[0],u[1],[&](double a){v=a;});
-   if(dual)midSecond.down(other[0],other[1],[&](double a){normal=a;});
   }
-  power.ac50Preamp.strayNormal=normal;
   const double y=power.step(v,true);dc+=alpha*(y-dc);
   return std::isfinite(y-dc)?y-dc:0.;
  }

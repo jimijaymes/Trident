@@ -37,14 +37,26 @@ int main(){
   require(maxEq<1e-10&&stockError==0,"EQ nodal cache/stock midpoint");
   std::cout<<"EQ cache maximum error "<<maxEq<<"; stock midpoint "<<stockError<<'\n';
   for(int rate:{48000,96000})for(int fac:{1,2})for(int lane=0;lane<3;++lane)for(bool iron:{false,true}){
-   s.presence=lane==2?0.:.5;auto a=std::make_unique<AmpLane>();auto b=std::make_unique<Reference>();
+   s.presence=.5;auto a=std::make_unique<AmpLane>();auto b=std::make_unique<Reference>();
    a->prepare(rate,lane,s,fac,iron);b->prepare(rate,lane,s,fac,iron);
    double peak=0,err=0,norm=0;int n=rate/20;
    for(int i=0;i<n;++i){double x=.09*(.8*std::sin(i*2*processing::pi*110/rate)+.2*std::sin(i*2*processing::pi*191/rate));double u=a->tick(x),v=b->tick(x);require(std::isfinite(u)&&std::isfinite(v),"finite");peak=std::max(peak,std::abs(u));err+=(u-v)*(u-v);norm+=v*v;}
    const double rel=std::sqrt(err/std::max(norm,1e-30));std::cout<<rate<<','<<fac<<','<<lane<<','<<iron<<",peak="<<peak<<",split_relative_error="<<rel<<'\n';
    require(peak>1e-8&&peak<10,"non-silent/bounds");require(rel<1e-10,"split parity");
-   if(lane==2)require(a->power.selectedPower()==PowerModel::Boutique,"boutique power");
+   if(lane==2)require(a->power.selectedPower()==PowerModel::BritishDiamond50&&a->power.diamondModern(),"Emerald modern power");
    if(lane==0)require(a->power.selectedPower()==PowerModel::AmericanDiamondModern,"modern power");
+  }
+  // Both Emerald voices and the simplified physical feedback controls.
+  for(int rate:{48000,96000})for(int factor:{1,2})for(bool voice:{false,true}){
+   Settings z;z.emeraldBoutique=voice;z.presence=.5;z.resonance=.5;
+   auto a=std::make_unique<AmpLane>();auto b=std::make_unique<Reference>();
+   a->prepare(rate,2,z,factor);b->prepare(rate,2,z,factor,true);
+   require(a->power.controls.diamondFeedbackR==115000.&&a->power.controls.diamondPresenceC==330e-9&&a->power.controls.diamondResonanceC==4.7e-9,"fixed modern feedback");
+   double peak=0,error=0;for(int i=0;i<rate/20;++i){double x=.025*std::sin(i*2*processing::pi*330/rate),y=a->tick(x),v=b->tick(x);require(std::isfinite(y),"Emerald finite");peak=std::max(peak,std::abs(y));error=std::max(error,std::abs(y-v));}
+   require(peak>1e-7&&peak<10&&error<1e-10,"Emerald split parity");
+   z.emeraldBoutique=!voice;z.resonance=1.;z.presence=0.;a->set(2,z);
+   for(int i=0;i<rate/40;++i){double y=a->tick(.025*std::sin(i*2*processing::pi*330/rate));require(std::isfinite(y)&&std::abs(y)<10,"Emerald switch");}
+   std::cout<<"Emerald voice "<<voice<<" rate "<<rate<<" factor "<<factor<<" peak "<<peak<<" max error "<<error<<'\n';
   }
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

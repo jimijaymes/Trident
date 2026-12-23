@@ -1,0 +1,2 @@
+# Emerald integration (0.1.1)
+DSP test checks all three lanes, 48/96 kHz, 1x/2x, and legacy/alternative iron for exact UHG split parity, plus both Emerald voices and a voice/control change. Fixed 115k feedback resistor and 330nF/4.7nF cap values asserted. Prior version 0.1.0 remains the comparison baseline. Direct GCC-only diagnostic; Windows/host, IR and listening validation remain outstanding. New power feedback increases CPU compared with the former no-feedback Boutique lane. Benchmark CSV is amp-only at 48 kHz and 1x, not DAW/system CPU.

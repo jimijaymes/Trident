@@ -7,7 +7,7 @@
 namespace uhg {
 // Leviathan-inspired parallel treble-cap switch. Stock preserves each native circuit.
 inline double midBoostCap(double native,int mode,bool vox=false){return mode==1?native+(vox?39e-12:390e-12):mode==2?native+(vox?56e-12:560e-12):native;}
-enum class PreampModel { BritishGold80s, BritishGold, AmericanWhite, AmericanDiamondOrange, AmericanDiamondRed, AmericanDiamondMulti, AmericanTight, AmericanWhiteModernBlue, AmericanWhiteModernRed, AmericanDiamond, AmericanWhiteModern, BritishDiamond,
+enum class PreampModel { BritishGold80s, BritishGold, AmericanWhite, AmericanDiamondOrange, AmericanDiamondRed, AmericanDiamondMulti, AmericanTight, AmericanWhiteModernBlue, AmericanWhiteModernRed, AmericanDiamond, AmericanWhiteModern, BritishDiamond, Emerald,
  // Compatibility aliases for historical revision comparison harnesses; do not use in new DSP code.
  Marshall=BritishGold80s, Jose=BritishGold, Peavey5150=AmericanWhite, RectoOrange=AmericanDiamondOrange, RectoRed=AmericanDiamondRed, RectoMulti=AmericanDiamondMulti, VHT=AmericanTight, EVHBlue=AmericanWhiteModernBlue, EVHRed=AmericanWhiteModernRed, DualRectifier=AmericanDiamond, EVH5150III=AmericanWhiteModern, AC50=BritishDiamond };
 enum class AmericanWhiteModernVoice { Blue, Red, EL34Blue, CovertBlue, CovertRed,

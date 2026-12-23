@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(TridentDSP VERSION 0.1.0 LANGUAGES C CXX)
+project(TridentDSP VERSION 0.1.1 LANGUAGES C CXX)
 
 find_package(Threads REQUIRED)
 enable_testing()
@@ -18,10 +18,10 @@ if(TRIDENT_BUILD_PLUGIN)
  FetchContent_MakeAvailable(JUCE)
  set(TRIDENT_NAME "TRIDENT ${PROJECT_VERSION}")
  # Distinct from previous local trial identities Trd1/Trd2 and from UHG.
- set(TRIDENT_CODE Trd3)
+ set(TRIDENT_CODE Trd5)
  if(TRIDENT_PREAMP_2X)
   set(TRIDENT_NAME "${TRIDENT_NAME} 2x")
-  set(TRIDENT_CODE Trd4)
+  set(TRIDENT_CODE Trd6)
  endif()
  juce_add_plugin(Trident VERSION ${PROJECT_VERSION} COMPANY_NAME "Jimijaymes" PLUGIN_MANUFACTURER_CODE Jjms PLUGIN_CODE ${TRIDENT_CODE}
   FORMATS VST3 PRODUCT_NAME "${TRIDENT_NAME}" IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD FALSE)
