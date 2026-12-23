@@ -21,6 +21,32 @@ Result pedalMeasure(PedalSettings s,double amplitude,double freq,int rate){
 }
 int main(){try{
  for(int rate:{48000,96000}){
+  BlackDrive circuit;circuit.set(rate,0.);
+  auto verify=[&](BlackDrive::Branch diode,double logB){
+   for(int i=0;i<=1800;++i){
+    const double vin=i*.01;
+    const double v=diode.solve(vin,circuit.source,logB);
+    const double current=(vin-v)/circuit.source;
+    const double junction=v-current*diode.ohms;
+    const double predicted=diode.saturationA*std::expm1(junction/diode.nVt);
+    check(v>=0.&&v<=vin&&std::abs(current-predicted)<1e-10,"Black diode current balance");
+   }
+  };
+  verify(circuit.silicon,circuit.logSi);verify(circuit.twoSi,circuit.logPair);
+  verify(circuit.red,circuit.logRed);verify(circuit.blue,circuit.logBlue);
+  double last=0.;
+  for(auto mode:{BlackMode::Stock,BlackMode::Open12,BlackMode::FatLED12}){
+   BlackDrive p;p.mode=mode;p.set(rate,0.);
+   double peak=0.,mean=0.,sq=0.;
+   for(int i=0;i<rate*3;++i){
+    const double y=p.tick(.2746*std::sin(2*studioPi*1000*i/rate),1.,rate);
+    peak=std::max(peak,p.feedback.out);
+    if(i>=2*rate){mean+=y;sq+=y*y;}
+   }
+   check(peak==(mode==BlackMode::Stock?4.:5.5),"Black supply");
+   check(std::abs(mean/rate)<1e-5&&sq>last,"Black AC output and headroom");
+   last=sq;
+  }
   SuperDrive off;off.prepare(rate);off.set({});for(int i=0;i<1000;++i){double x=.2*std::sin(i*.052);check(off.tick(x)==x,"pedal bypass");}
   PedalSettings s;s.enabled=true;s.drive=.15;s.level=.5;
   auto a=pedalMeasure(s,.01,1000,rate);s.level=1.;auto b=pedalMeasure(s,.01,1000,rate);
@@ -72,7 +98,7 @@ int main(){try{
   black.level=.5;check(std::abs(pedalMeasure(black,.05,4000,rate).rms/dark.rms-.5)<1e-9,"Black pot");
   std::cout<<rate<<" Black filter change 4k "<<20*std::log10(dark.rms/bright.rms)<<" dB\n";
   SuperDrive live;live.prepare(rate);black.level=1.;black.tone=.5;
-  for(auto mode:{BlackMode::Stock,BlackMode::SiliconLED16,BlackMode::FatLED12,BlackMode::Stock}){
+  for(auto mode:{BlackMode::Stock,BlackMode::Open12,BlackMode::FatLED12,BlackMode::Stock}){
    black.blackMode=mode;live.set(black);
    for(int j=0;j<rate/40;++j){
     double v=live.tick(.8*std::sin(j*.133));
@@ -86,14 +112,19 @@ int main(){try{
    const auto m=pedalMeasure(black,.05,1000,rate);
    std::cout<<rate<<" Black "<<int(mode)<<" gain "<<20*std::log10(m.rms*std::sqrt(2.)/.05)<<" dB THD "<<100*m.thd<<"% "<<m.ns<<" ns/sample\n";
   }
-  black.drive=.13;black.open=false;
+  // The 100k stock pot drives the silicon pair harder at .13. Both
+  // 10k variants overtake it by .20 with substantially lower distortion.
+  for(double drive:{.13,.20}){
+  black.drive=drive;black.open=false;
   black.blackMode=BlackMode::Stock;
   const auto reference=pedalMeasure(black,.05,1000,rate);
-  for(auto mode:{BlackMode::SiliconLED16,BlackMode::FatLED12}){
+  for(auto mode:{BlackMode::Open12,BlackMode::FatLED12}){
    black.blackMode=mode;
    const auto boost=pedalMeasure(black,.05,1000,rate);
-   check(boost.rms>reference.rms&&boost.thd<reference.thd,"cleaner boost at low drive");
-   std::cout<<rate<<" low drive "<<int(mode)<<" gain "<<20*std::log10(boost.rms*std::sqrt(2.)/.05)<<" dB THD "<<100*boost.thd<<"%\n";
+   check(boost.rms>.05*std::sqrt(2.)&&boost.thd<reference.thd*.5,"cleaner boost at low drive");
+   if(drive==.20)check(boost.rms>reference.rms,"mod boost exceeds Stock at .20");
+   std::cout<<rate<<" drive "<<drive<<" mode "<<int(mode)<<" gain "<<20*std::log10(boost.rms*std::sqrt(2.)/.05)<<" dB THD "<<100*boost.thd<<"%\n";
+  }
   }
   ConsoleBus bus;bus.prepare(rate);bus.set({});for(int i=0;i<1000;++i){double x=.2*std::sin(i*.052);check(bus.tick(x,0)==x&&bus.tick(x,1)==x,"console bypass");}
   ConsoleSettings eq;eq.eq=true;eq.iron=true;eq.lowDb=6;eq.midDb=-4;eq.highDb=3;eq.driveDb=6;eq.hp=1;bus.set(eq);

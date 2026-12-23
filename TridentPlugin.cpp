@@ -98,7 +98,7 @@ class Trident final:public AudioProcessor {
   p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Mid freq",1},"Mid freq",StringArray{"360 Hz","700 Hz","1.6 kHz","3.2 kHz","4.8 kHz"},2));
   p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Console HP",1},"Console HP",StringArray{"HP off","50 Hz","80 Hz","120 Hz"},0));
   for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Pedal type"),1},String(names[i])+" Pedal type",StringArray{"Yellow Drive","Black Drive"},0));
-  for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Black mode"),1},String(names[i])+" Black Drive mode",StringArray{"Stock 9V","2Si/LED 16V","Fat LED 12V"},0));
+  for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Black mode"),1},String(names[i])+" Black Drive mode",StringArray{"Stock 9V","Open 12V","Fat Blue 12V"},0));
   return p;
  }
  Settings get(int i) const {
@@ -172,7 +172,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.12 2x":"TRIDENT 0.1.12";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.13 2x":"TRIDENT 0.1.13";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -207,7 +207,7 @@ public:
     s.pedalOnA=std::make_unique<BA>(p.state,id(i,"Pedal on"),s.pedalOn);s.pedalOpenA=std::make_unique<BA>(p.state,id(i,"Pedal open"),s.pedalOpen);
     s.pedalType.addItemList({"Yellow Drive","Black Drive"},1);
     s.typeA=std::make_unique<CA>(p.state,id(i,"Pedal type"),s.pedalType);
-    s.blackMode.addItemList({"Stock 9V","2Si/LED 16V","Fat LED 12V"},1);
+    s.blackMode.addItemList({"Stock 9V","Open 12V","Fat Blue 12V"},1);
     s.blackA=std::make_unique<CA>(p.state,id(i,"Black mode"),s.blackMode);
     addChildComponent(s.blackMode);
     addAndMakeVisible(s.pedalType);

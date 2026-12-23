@@ -1,4 +1,4 @@
-# TRIDENT 0.1.12 — Feedback-corrected pedal prototype
+# TRIDENT 0.1.13 — Feedback-corrected pedal prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -74,3 +74,14 @@ Both boost modes use a 10k equivalent Drive pot to spread low-gain settings over
 ## 0.1.12 — Black Drive output
 
 Removed the inherited 0.60 output multiplier from all Black modes (+4.44 dB at nonzero output). Filter loading and the Level pot remain. With Filter open, Drive zero and Level full, a 1 kHz sine at 0.05 FS peak measures +0.03 dB in each mode at 48 kHz. The supply changes the op-amp swing limits. Downstream diodes can still clip before those limits are reached.
+
+## 0.1.13 — Black Drive
+
+- Stock 9V retains the 100k pot and opposed silicon diodes.
+- Open 12V uses two series silicon junctions on the positive side and one red LED on the negative side.
+- Fat Blue 12V uses opposed blue LEDs and the 14.1 uF feedback leg.
+- Both mods retain the 10k effective Drive pot. The Black mode indices are unchanged. Yellow Open stays at 16V.
+
+The 1k current limiter, 4.7 uF coupling capacitor and 1M load feed a forward diode equation with series resistance. Representative room-temperature curves approximate the Vishay 1N4148, Kingbright WP7113ID and KPT-1608VBC-D datasheets. These are estimates without reverse breakdown, thermal drift or junction capacitance. A representative 1 uF output coupling capacitor into 100k blocks DC from asymmetric clipping. Level remains passive with no makeup gain.
+
+At 48 kHz, 1 kHz sine, 0.05 FS peak, open Filter and full Level, Open at Drive 0.30 delivered +16.38 dB at both 12 and 16 V. At maximum Drive the 16 V trial delivered about 0.26 dB more. Op-amp clipping and harmonics can still differ. With Filter halfway at Drive 0.13 the 100k Stock circuit is slightly louder and more distorted than the mods. Both mods exceed its output at 0.20.
