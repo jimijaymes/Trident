@@ -71,6 +71,27 @@ int main(){try{
   black.open=true;check(pedalMeasure(black,.05,4000,rate).rms==dark.rms,"Black independent of Yellow Open");
   black.level=.5;check(std::abs(pedalMeasure(black,.05,4000,rate).rms/dark.rms-.5)<1e-9,"Black pot");
   std::cout<<rate<<" Black filter change 4k "<<20*std::log10(dark.rms/bright.rms)<<" dB\n";
+  SuperDrive live;live.prepare(rate);black.level=1.;black.tone=.5;
+  for(auto mode:{BlackMode::Stock,BlackMode::SiliconLED16,BlackMode::FatLED12,BlackMode::Stock}){
+   black.blackMode=mode;live.set(black);
+   for(int j=0;j<rate/40;++j){
+    double v=live.tick(.8*std::sin(j*.133));
+    check(std::isfinite(v)&&std::abs(v)<2.,"mode switch bounds");
+   }
+   check(live.modeFade==0.&&live.blackDrive.mode==mode,"mode transition");
+   check(live.blackDrive.feedback.lastFat==(mode==BlackMode::FatLED12?1.:0.),"Fat leg");
+   const auto m=pedalMeasure(black,.05,1000,rate);
+   std::cout<<rate<<" Black "<<int(mode)<<" gain "<<20*std::log10(m.rms*std::sqrt(2.)/.05)<<" dB THD "<<100*m.thd<<"% "<<m.ns<<" ns/sample\n";
+  }
+  black.drive=.13;black.open=false;
+  black.blackMode=BlackMode::Stock;
+  const auto reference=pedalMeasure(black,.05,1000,rate);
+  for(auto mode:{BlackMode::SiliconLED16,BlackMode::FatLED12}){
+   black.blackMode=mode;
+   const auto boost=pedalMeasure(black,.05,1000,rate);
+   check(boost.rms>reference.rms&&boost.thd<reference.thd,"cleaner boost at low drive");
+   std::cout<<rate<<" low drive "<<int(mode)<<" gain "<<20*std::log10(boost.rms*std::sqrt(2.)/.05)<<" dB THD "<<100*boost.thd<<"%\n";
+  }
   ConsoleBus bus;bus.prepare(rate);bus.set({});for(int i=0;i<1000;++i){double x=.2*std::sin(i*.052);check(bus.tick(x,0)==x&&bus.tick(x,1)==x,"console bypass");}
   ConsoleSettings eq;eq.eq=true;eq.iron=true;eq.lowDb=6;eq.midDb=-4;eq.highDb=3;eq.driveDb=6;eq.hp=1;bus.set(eq);
   volatile double acc=0;auto start=std::chrono::steady_clock::now();
@@ -84,7 +105,7 @@ int main(){try{
   Settings s;s.pedal.enabled=true;s.pedal.open=lane==2;
   auto a=std::make_unique<AmpLane>();a->prepare(48000,lane,s,factor);
   for(int i=0;i<2400;++i){double y=a->tick(.07*std::sin(i*.052));check(std::isfinite(y)&&std::abs(y)<10,"pedal amp integration");}
-  s.pedal.black=true;a->set(lane,s);
+  s.pedal.black=true;s.pedal.blackMode=static_cast<BlackMode>(lane);a->set(lane,s);
   double peak=0;for(int i=0;i<2400;++i){double y=a->tick(.07*std::sin(i*.052));check(std::isfinite(y)&&std::abs(y)<10,"Black amp integration");if(i>960)peak=std::max(peak,std::abs(y));}
   check(peak>1e-7&&a->pedal.blackMix==1.,"Black selection");
   s.pedal.black=false;a->set(lane,s);for(int i=0;i<960;++i)a->tick(.01);

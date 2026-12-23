@@ -1,4 +1,4 @@
-# TRIDENT 0.1.10 — Feedback-corrected pedal prototype
+# TRIDENT 0.1.11 — Feedback-corrected pedal prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -61,3 +61,12 @@ Each lane selects Yellow Drive (default, SD-1 inspired, optional Open 16V) or Bl
 Yellow Drive uses the revised active tone network and existing passive Level mod. Black Drive reuses the Ultimate Distortion Collection 0.2.2 RAT feedback circuit and diode response with the same fixed 0.60 output calibration. No automatic normalization. Black Drive is the stock RAT voicing only. The three amps, console and IR routing are unchanged.
 
 At 48k, 1kHz, .03 FS peak, Tone .5, Drive 0 and full Level, Yellow measured +11.14dB (Open +13.15dB). At 4kHz the Black filter sweep reduced output by 18.97dB. A two-tone comparison against the collection RAT at 48/96k, four Drive positions and three Filter positions showed <0.00062% relative RMS error at full Level. These are isolated DSP results. Windows hosts and listening remain unverified.
+
+
+## 0.1.11 — Black Drive modes
+Each lane stores its own Black Drive mode. Yellow Drive retains its Open setting independently. Switching modes fades between the two circuit outputs over 5 ms. Outside transitions only the selected Black circuit runs.
+- Stock 9V uses a silicon pair and the original 100k Drive pot.
+- 2Si/LED 16V uses two series silicon junctions on the positive side, one red LED on the negative side, and +7.5/-7.2 V modelled swing.
+- Fat LED 12V uses a red LED pair, +5.5/-5.2 V swing, and the full collection Fat setting (14.1uF instead of 4.7uF on the 560 ohm leg).
+
+Both boost modes use a 10k equivalent Drive pot to spread low-gain settings over more knob travel. Filter, Level and fixed output calibration are unchanged. There is no automatic level compensation. Zero Drive still has insertion loss. At 48 kHz, 1 kHz sine, .05 FS peak, .13 Drive, .5 Filter and full Level, the three modes measured +2.90, +3.41 and +3.39 dB respectively. At .30 Drive the gains were +3.01, +8.41 and +9.03 dB. These are isolated DSP measurements. The boost depends on input level and frequency.

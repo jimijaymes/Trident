@@ -59,7 +59,7 @@ class Trident final:public AudioProcessor {
  AudioBuffer<float> dry,scratch;
  int capacity=0;
  using Raw=std::atomic<float>*;
- struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost,resonance,emeraldBoutique,pedalOn,pedalOpen,pedalDrive,pedalTone,pedalLevel,pedalType;};
+ struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost,resonance,emeraldBoutique,pedalOn,pedalOpen,pedalDrive,pedalTone,pedalLevel,pedalType,blackMode;};
  std::array<Parameters,count> params;
  Raw output=nullptr,inputTrim=nullptr;
  SmoothedValue<float> outputGain;
@@ -98,6 +98,7 @@ class Trident final:public AudioProcessor {
   p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Mid freq",1},"Mid freq",StringArray{"360 Hz","700 Hz","1.6 kHz","3.2 kHz","4.8 kHz"},2));
   p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Console HP",1},"Console HP",StringArray{"HP off","50 Hz","80 Hz","120 Hz"},0));
   for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Pedal type"),1},String(names[i])+" Pedal type",StringArray{"Yellow Drive","Black Drive"},0));
+  for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Black mode"),1},String(names[i])+" Black Drive mode",StringArray{"Stock 9V","2Si/LED 16V","Fat LED 12V"},0));
   return p;
  }
  Settings get(int i) const {
@@ -105,7 +106,7 @@ class Trident final:public AudioProcessor {
   s.gain=*p.gain;s.bass=*p.bass;s.mid=*p.mid;s.treble=*p.treble;s.master=*p.master;s.presence=*p.presence;
   s.enabled=*p.enabled>.5f;s.solo=*p.solo>.5f;s.polarity=*p.polarity>.5f;s.bypassCab=*p.bypassCab>.5f;s.boost=p.boost&&p.boost->load()>.5f;s.resonance=p.resonance?p.resonance->load():.5;s.emeraldBoutique=p.emeraldBoutique&&p.emeraldBoutique->load()>.5f;
   s.input=static_cast<Input>(int(p.input->load()));s.level=*p.level;s.pan=*p.pan;s.hp=*p.hp;s.lp=*p.lp;s.delayMs=*p.delay;
-  s.pedal={*p.pedalOn>.5f,*p.pedalOpen>.5f,*p.pedalDrive,*p.pedalTone,*p.pedalLevel,*p.pedalType>.5f};
+  s.pedal={*p.pedalOn>.5f,*p.pedalOpen>.5f,*p.pedalDrive,*p.pedalTone,*p.pedalLevel,*p.pedalType>.5f,static_cast<BlackMode>(int(p.blackMode->load()))};
   return s;
  }
  void processChunk(AudioBuffer<float>& b,int offset,int n){
@@ -139,7 +140,7 @@ public:
  Trident():AudioProcessor(BusesProperties().withInput("Input",AudioChannelSet::stereo(),true).withOutput("Output",AudioChannelSet::stereo(),true)){
   for(int i=0;i<count;++i){
    auto r=[&](const char* k){return state.getRawParameterValue(id(i,k));};
-   params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr,i==2?r("Resonance"):nullptr,i==2?r("Boutique voice"):nullptr,r("Pedal on"),r("Pedal open"),r("Pedal drive"),r("Pedal tone"),r("Pedal level"),r("Pedal type")};
+   params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr,i==2?r("Resonance"):nullptr,i==2?r("Boutique voice"):nullptr,r("Pedal on"),r("Pedal open"),r("Pedal drive"),r("Pedal tone"),r("Pedal level"),r("Pedal type"),r("Black mode")};
   }
   output=state.getRawParameterValue("output");inputTrim=state.getRawParameterValue("input");
   auto r=[&](const char* k){return state.getRawParameterValue(k);};
@@ -171,7 +172,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.10 2x":"TRIDENT 0.1.10";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.11 2x":"TRIDENT 0.1.11";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -181,7 +182,7 @@ public:
   using SA=AP::SliderAttachment;using BA=AP::ButtonAttachment;using CA=AP::ComboBoxAttachment;
   Trident& owner;
   struct Dial {Label label;Slider slider;std::unique_ptr<SA> attach;};
-  struct Strip {std::array<Dial,6> amps;std::array<Dial,3> pedal;ToggleButton pedalOn{"OD"},pedalOpen{"Open 16V"};std::unique_ptr<BA> pedalOnA,pedalOpenA;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode,pedalType;std::unique_ptr<CA> typeA;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
+  struct Strip {std::array<Dial,6> amps;std::array<Dial,3> pedal;ToggleButton pedalOn{"OD"},pedalOpen{"Open 16V"};std::unique_ptr<BA> pedalOnA,pedalOpenA;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode,pedalType,blackMode;std::unique_ptr<CA> typeA,blackA;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
   std::array<Strip,count> strips;Dial input,output;
   ToggleButton consoleEQ{"EQ"},consoleIron{"Iron"};std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
   ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;std::unique_ptr<FileChooser> chooser;
@@ -206,6 +207,9 @@ public:
     s.pedalOnA=std::make_unique<BA>(p.state,id(i,"Pedal on"),s.pedalOn);s.pedalOpenA=std::make_unique<BA>(p.state,id(i,"Pedal open"),s.pedalOpen);
     s.pedalType.addItemList({"Yellow Drive","Black Drive"},1);
     s.typeA=std::make_unique<CA>(p.state,id(i,"Pedal type"),s.pedalType);
+    s.blackMode.addItemList({"Stock 9V","2Si/LED 16V","Fat LED 12V"},1);
+    s.blackA=std::make_unique<CA>(p.state,id(i,"Black mode"),s.blackMode);
+    addChildComponent(s.blackMode);
     addAndMakeVisible(s.pedalType);
     addAndMakeVisible(s.pedalOn);addAndMakeVisible(s.pedalOpen);
     for(int k=0;k<5;++k)dial(s.mix[k],id(i,mixFields[k]),mixLabels[k],colours[i],k==4);
@@ -229,7 +233,7 @@ public:
    startTimerHz(4);timerCallback();
   }
   void timerCallback()override{for(int i=0;i<count;++i){auto& lane=strips[i];const bool black=lane.pedalType.getSelectedId()==2;
-    lane.pedalOpen.setEnabled(!black);lane.pedal[1].label.setText(black?"Filter":"Tone",dontSendNotification);auto n=owner.irName(i);strips[i].file.setText(n.isEmpty()?"No IR — amp only":n,dontSendNotification);}}
+    lane.pedalOpen.setVisible(!black);lane.blackMode.setVisible(black);lane.pedal[1].label.setText(black?"Filter":"Tone",dontSendNotification);auto n=owner.irName(i);strips[i].file.setText(n.isEmpty()?"No IR — amp only":n,dontSendNotification);}}
   void paint(Graphics& g)override{
    g.fillAll(Colour(0xff11161a));g.setColour(Colour(0xffe5dfd2));g.setFont(FontOptions(30.f,Font::bold));g.drawText("TRIDENT",24,10,230,44,Justification::centredLeft);
    g.setFont(FontOptions(13.f));g.setColour(Colour(0xffa7b2b5));g.drawText(preFactor==2?"PARALLEL AMP MIXER / LIGHT / 2X PRE":"PARALLEL AMP MIXER / LIGHT / 1X",25,52,330,20,Justification::centredLeft);
@@ -256,7 +260,7 @@ public:
     auto& s=strips[i];int x=18+i*340;
     s.on.setBounds(x+15,162,62,24);s.solo.setBounds(x+81,162,64,24);s.input.setBounds(x+152,160,165,28);
     if(i==1){s.input.setBounds(x+212,160,105,28);s.boost.setBounds(x+143,162,68,24);}
-    s.pedalType.setBounds(x+14,191,134,23);s.pedalOn.setBounds(x+151,191,62,22);s.pedalOpen.setBounds(x+218,191,100,22);
+    s.pedalType.setBounds(x+12,191,126,23);s.pedalOn.setBounds(x+139,191,54,22);s.pedalOpen.setBounds(x+202,191,115,22);s.blackMode.setBounds(x+194,191,128,23);
     for(int k=0;k<3;++k)place(s.pedal[k],{x+14+k*102,213,100,68});
     for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,290+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,444,100,76});s.emeraldMode.setBounds(x+133,469,136,27);}
     s.load.setBounds(x+22,561,78,28);s.file.setBounds(x+108,561,200,28);

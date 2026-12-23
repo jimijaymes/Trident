@@ -8,14 +8,14 @@
 namespace uhg::trident {
 constexpr double studioPi=3.14159265358979323846;
 inline double studioDb(double db){return std::pow(10.,db/20.);}
-struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,level=.75;bool black=false;};
+struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,level=.75;bool black=false;BlackMode blackMode=BlackMode::Stock;};
 // Port of guitaroverdrive SD-1 feedback/compensated op-amp model.
 // Open combines the source plugin's larger feedback capacitor and asymmetric
 // two-silicon/LED clipping option; a circuit-inspired modification, not a named clone.
 struct SuperDrive {
  double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,feedbackStrength=5.2,level=.75,outputDc=0.,outputPole=0.,rate=48000.,mix=0.;
  bool enabled=false,open=false,first=true;
- PedalSettings previous{};BlackDrive blackDrive; jj::pedals::ActiveTone activeTone; double blackMix=0.;
+ PedalSettings previous{};BlackDrive blackDrive,oldBlack; double modeFade=0.; jj::pedals::ActiveTone activeTone; double blackMix=0.;
  // Same supply scaling as Guitar Overdrive: half the extra supply voltage
  // on each rail; silicon/LED forward voltages and drive network stay fixed.
  double positiveRail=4.1,negativeRail=3.9;
@@ -41,7 +41,12 @@ struct SuperDrive {
   return .5*(lo+hi);
  }
  void set(const PedalSettings& s){
-  if(!first&&s.black==previous.black&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.level==previous.level)return;
+  if(!first&&s.blackMode==previous.blackMode&&s.black==previous.black&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.level==previous.level)return;
+  if(s.blackMode!=blackDrive.mode){
+   oldBlack=blackDrive;
+   modeFade=(!first&&blackMix>0.&&mix>0.)?1.:0.;
+   blackDrive.mode=s.blackMode;
+  }
   blackDrive.set(rate,s.tone);if(first||(!enabled&&mix==0.))blackMix=s.black?1.:0.;
   previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;const double rf=jj::overdrive::feedbackResistance(true,std::clamp(s.drive,0.,1.));feedbackGain=jj::overdrive::feedbackGain(rf);feedbackStrength=jj::overdrive::diodeStrength(true,rf);level=std::clamp(s.level,0.,1.);
   auto pole=[&](double f){return std::exp(-2*studioPi*std::clamp(f,1.,rate*.45)/rate);};
@@ -57,7 +62,11 @@ struct SuperDrive {
   constexpr double volts=5.492;
   const double x=input*volts;
   blackMix=std::clamp(blackMix+(previous.black?1.:-1.)/(.005*rate),0.,1.);
-  const double black=blackMix>0.?blackDrive.tick(x,previous.drive,rate)*level/volts:0.;
+  double black=blackMix>0.?blackDrive.tick(x,previous.drive,rate)*level/volts:0.;
+  if(modeFade>0.){
+   if(blackMix>0.)black+=modeFade*(oldBlack.tick(x,previous.drive,rate)*level/volts-black);
+   modeFade=std::max(0.,modeFade-1./(.005*rate));
+  }
   if(blackMix==1.)return input+(black-input)*mix;
   low=hp*low+(1.-hp)*x;
   const double target=x+solve((x-low)*(feedbackGain-1.),open,feedbackStrength);
