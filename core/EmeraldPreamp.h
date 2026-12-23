@@ -58,9 +58,9 @@ struct EmeraldPreamp {
   // One physical 1M audio master, loaded by the existing 1M PI input.
   const double m=audioPot(master),lo=std::max(1.,1e6*m),hi=std::max(1.,1e6*(1.-m));
   const double loadedLo=1./(1./lo+1./1e6),load=hi+loadedLo;
-  // Common passive TMB, not a digital EQ: 68k slope, 150p treble,
-  // two 22n caps, 25k linear mid, 1M bass, 250k treble.
-  return tone.process(f-dc,dt,audioPot(bass),mid,treble,68000.,150e-12,22e-9,22e-9,600.,0.,25000.,0.,3e-9,load)*(loadedLo/load)*voiceFade;
+  // Common passive TMB, not a digital EQ: 68k slope, 220p treble,
+  // two 22n caps, 50k linear mid, 1M bass, 250k treble.
+  return tone.process(f-dc,dt,audioPot(bass),mid,treble,68000.,220e-12,22e-9,22e-9,600.,0.,50000.,0.,3e-9,load)*(loadedLo/load)*voiceFade;
  }
 };
 }

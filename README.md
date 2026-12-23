@@ -1,4 +1,4 @@
-# TRIDENT 0.1.4 — Emerald listening prototype
+# TRIDENT 0.1.5 — Emerald listening prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -30,3 +30,6 @@ Modern (previously HG) and Classic (previously Boutique) are presented by a two-
 
 ### 0.1.4 — Modern Ultra coupling
 Shared UHG 0.4.87 Modern preamp uses 510pF and 3nF in the first and second coupling networks, realistic nominal equivalents to Diamond Ultra. Classic and all other circuitry unchanged. Full local DSP test passed. Matched sweep: 80Hz normalized to 1kHz increases 3.23dB at gain 3 clean, .96dB at gain 7 driven. Windows build/listening and CPU benchmarking pending.
+
+### 0.1.5 — Wider Emerald TMB
+Shared UHG 0.4.88 tone stack uses a 220pF treble cap and 50k linear mid pot in both modes; 68k slope and 22nF caps unchanged. At EQ 5 the 1kHz preamp fundamental rises 4.29dB. Local DSP tests passed; Windows/listening and CPU checks pending. Other lanes unchanged.
