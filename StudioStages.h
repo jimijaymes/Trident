@@ -13,6 +13,9 @@ struct SuperDrive {
  double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,level=1.,rate=48000.,mix=0.;
  bool enabled=false,open=false,first=true;
  PedalSettings previous{};
+ // Same supply scaling as Guitar Overdrive: half the extra supply voltage
+ // on each rail; silicon/LED forward voltages and drive network stay fixed.
+ double positiveRail=4.1,negativeRail=3.9;
  void prepare(double sr){*this=SuperDrive{};rate=sr;}
  static double current(double v,bool open){
   const bool pos=v>=0.;const double mag=std::abs(v);
@@ -31,7 +34,7 @@ struct SuperDrive {
  }
  void set(const PedalSettings& s){
   if(!first&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.levelDb==previous.levelDb)return;
-  previous=s;enabled=s.enabled;open=s.open;feedbackGain=1.+100.*s.drive*s.drive;level=studioDb(s.levelDb);
+  previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;feedbackGain=1.+100.*s.drive*s.drive;level=studioDb(s.levelDb);
   auto pole=[&](double f){return std::exp(-2*studioPi*std::clamp(f,1.,rate*.45)/rate);};
   hp=pole(open?480.:720.);lp=pole(850.*std::pow(12.,s.tone));op=pole(std::clamp(3e6/feedbackGain,40.,rate*.45));
   if(first){mix=enabled?1.:0.;first=false;}
@@ -45,9 +48,9 @@ struct SuperDrive {
   const double target=x+solve((x-low)*(feedbackGain-1.),open);
   const double slewed=slew+std::clamp(target-slew,-1e6/rate,1e6/rate);
   bandwidth=op*bandwidth+(1.-op)*slewed;
-  const double rail=bandwidth>=0.?4.1:3.9,knee=.85*rail,mag=std::abs(bandwidth);
+  const double rail=bandwidth>=0.?positiveRail:negativeRail,knee=.85*rail,mag=std::abs(bandwidth);
   slew=std::copysign(mag<=knee?mag:knee+(rail-knee)*std::tanh((mag-knee)/(rail-knee)),bandwidth);
-  bandwidth=std::clamp(bandwidth,-3.9,4.1);
+  bandwidth=std::clamp(bandwidth,-negativeRail,positiveRail);
   toneState=lp*toneState+(1.-lp)*slew;
   // Same stock 1.25 makeup and independent post circuit Level as pedal plugin.
   // No normalisation against dry input; positive dB directly boosts the amp drive.

@@ -1,4 +1,4 @@
-# TRIDENT 0.1.6 — Studio listening prototype
+# TRIDENT 0.1.7 — Studio listening prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -40,3 +40,7 @@ Shared UHG 0.4.88 tone stack uses a 220pF treble cap and 50k linear mid pot in b
 - After cabinet filtering, alignment, panning and summing, an independently bypassable stereo console EQ offers broad low shelf (60/110/220 Hz), mid bell (360/700/1.6k/3.2k/4.8k Hz), 12 kHz shelf, and HP (off/50/80/120 Hz). Bands are adjustable ±12 dB. This is a console-inspired response approximation, not a component-level tapped-inductor circuit.
 - Separate output iron and drive (-12 to +24 dB) reuse the Saturator LO1166 stage at fixed character and healthy supply, with independent stereo state. Both bus sections default to off; the master output trim remains last. Amplifier circuits and cab mix controls are unchanged.
 - Local tests cover exact bypass, output level, measured distortion, stereo isolation, finite output, 48/96 kHz and both amp processing factors. Actual DAW CPU, listening, and Windows artifact validation remain pending.
+
+
+### 0.1.7 — 16 V Open overdrive
+Stock remains at 9 V (positive/negative swing +4.1/-3.9 V). Open uses a 16 V supply (+7.6/-7.4 V), following the existing Guitar Overdrive supply scaling. The 480 Hz feedback corner and two-silicon/LED asymmetry are untouched. Higher rail headroom does not change diode thresholds or low-level gain. Independent post-pedal Level is unchanged. In a 48 kHz 1 kHz sine test (Drive .15, peak input .8 FS), the Open 9/12/16 V variants spent 64.6/41.7/0% of steady-state samples above the rail knee; THD was 12.66/6.51/5.91%. At lower levels there is no change when the rails are not approached, and at high Drive diode and op-amp distortion interact (THD is not uniformly lower). These are isolated DSP measurements, not DAW or hardware measurements.

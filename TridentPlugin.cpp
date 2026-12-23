@@ -170,7 +170,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.6 2x":"TRIDENT 0.1.6";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.7 2x":"TRIDENT 0.1.7";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -180,7 +180,7 @@ public:
   using SA=AP::SliderAttachment;using BA=AP::ButtonAttachment;using CA=AP::ComboBoxAttachment;
   Trident& owner;
   struct Dial {Label label;Slider slider;std::unique_ptr<SA> attach;};
-  struct Strip {std::array<Dial,6> amps;std::array<Dial,3> pedal;ToggleButton pedalOn{"OD"},pedalOpen{"Open mod"};std::unique_ptr<BA> pedalOnA,pedalOpenA;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
+  struct Strip {std::array<Dial,6> amps;std::array<Dial,3> pedal;ToggleButton pedalOn{"OD"},pedalOpen{"Open 16V"};std::unique_ptr<BA> pedalOnA,pedalOpenA;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
   std::array<Strip,count> strips;Dial input,output;
   ToggleButton consoleEQ{"EQ"},consoleIron{"Iron"};std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
   ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;std::unique_ptr<FileChooser> chooser;

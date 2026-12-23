@@ -31,6 +31,23 @@ int main(){try{
   for(double drive:{0.,.5,1.})for(bool open:{false,true}){
    s.drive=drive;s.open=open;s.levelDb=18;auto d=pedalMeasure(s,.3,330,rate);check(d.rms<12,"pedal bounded");
   }
+  // The Open mod runs at 16V; stock stays at 9V. The rail scale must
+  // not change the clipping threshold, low-level gain or Level boost.
+  SuperDrive high,old;PedalSettings hot{true,true,.15,.5,0.};
+  high.prepare(rate);old.prepare(rate);high.set(hot);old.set(hot);
+  check(high.positiveRail==7.6&&high.negativeRail==7.4,"16V open rails");
+  old.positiveRail=4.1;old.negativeRail=3.9;
+  for(int i=0;i<rate/10;++i){double x=.06*std::sin(2*studioPi*1000*i/rate);check(high.tick(x)==old.tick(x),"unchanged below rail knee");}
+  double highSq=0,oldSq=0;int highKnee=0,oldKnee=0;
+  for(int i=0;i<rate/10;++i){
+   double x=.8*std::sin(2*studioPi*1000*i/rate),a=high.tick(x),b=old.tick(x);
+   highSq+=a*a;oldSq+=b*b;
+   highKnee+=std::abs(high.bandwidth)>.85*(high.bandwidth>=0?high.positiveRail:high.negativeRail);
+   oldKnee+=std::abs(old.bandwidth)>.85*(old.bandwidth>=0?old.positiveRail:old.negativeRail);
+  }
+  check(highKnee<oldKnee&&highSq>oldSq,"open higher headroom");
+  std::cout<<rate<<" hot input: 9V knee "<<100.*oldKnee/(rate/10)<<"%, 16V knee "<<100.*highKnee/(rate/10)<<"%, RMS change "<<10*std::log10(highSq/oldSq)<<" dB\n";
+  hot.open=false;high.set(hot);check(high.positiveRail==4.1&&high.negativeRail==3.9,"stock 9V rails");
   ConsoleBus bus;bus.prepare(rate);bus.set({});for(int i=0;i<1000;++i){double x=.2*std::sin(i*.052);check(bus.tick(x,0)==x&&bus.tick(x,1)==x,"console bypass");}
   ConsoleSettings eq;eq.eq=true;eq.iron=true;eq.lowDb=6;eq.midDb=-4;eq.highDb=3;eq.driveDb=6;eq.hp=1;bus.set(eq);
   volatile double acc=0;auto start=std::chrono::steady_clock::now();
