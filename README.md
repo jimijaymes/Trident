@@ -1,4 +1,4 @@
-# TRIDENT 0.1.7 — Studio listening prototype
+# TRIDENT 0.1.8 — Circuit level prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -44,3 +44,7 @@ Shared UHG 0.4.88 tone stack uses a 220pF treble cap and 50k linear mid pot in b
 
 ### 0.1.7 — 16 V Open overdrive
 Stock remains at 9 V (positive/negative swing +4.1/-3.9 V). Open uses a 16 V supply (+7.6/-7.4 V), following the existing Guitar Overdrive supply scaling. The 480 Hz feedback corner and two-silicon/LED asymmetry are untouched. Higher rail headroom does not change diode thresholds or low-level gain. Independent post-pedal Level is unchanged. In a 48 kHz 1 kHz sine test (Drive .15, peak input .8 FS), the Open 9/12/16 V variants spent 64.6/41.7/0% of steady-state samples above the rail knee; THD was 12.66/6.51/5.91%. At lower levels there is no change when the rails are not approached, and at high Drive diode and op-amp distortion interact (THD is not uniformly lower). These are isolated DSP measurements, not DAW or hardware measurements.
+
+
+### 0.1.8 — Circuit-derived pedal level
+Supersedes the unrestricted digital pedal-level gain and 1.25 makeup. Both modes use the actual post-tone passive output level network (R10 series resistor and 10k linear Level pot into a high-impedance unity buffer approximation). R10 changes from 4.7k to 470 ohms, C7 from 1uF to 2.2uF, reducing insertion loss by approximately 2.95dB in the passband and retaining bass. The unchanged drive/clip and approximate tone stages determine available voltage; there is no extra op-amp or digital boost. Level is now a 0–1 pot (default .75). Stock retains 9V silicon clipping, Open retains 16V two-silicon/LED clipping and 480Hz feedback corner. The circuit-inspired tone approximation is not a full SD-1 schematic solution. Earlier audition versions retain separate plugin identities.

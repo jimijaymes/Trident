@@ -5,17 +5,22 @@
 namespace uhg::trident {
 constexpr double studioPi=3.14159265358979323846;
 inline double studioDb(double db){return std::pow(10.,db/20.);}
-struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,levelDb=0.;};
+struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,level=.75;};
 // Port of guitaroverdrive SD-1 feedback/compensated op-amp model.
 // Open combines the source plugin's larger feedback capacitor and asymmetric
 // two-silicon/LED clipping option; a circuit-inspired modification, not a named clone.
 struct SuperDrive {
- double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,level=1.,rate=48000.,mix=0.;
+ double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,level=.75,outputDc=0.,outputPole=0.,rate=48000.,mix=0.;
  bool enabled=false,open=false,first=true;
  PedalSettings previous{};
  // Same supply scaling as Guitar Overdrive: half the extra supply voltage
  // on each rail; silicon/LED forward voltages and drive network stay fixed.
  double positiveRail=4.1,negativeRail=3.9;
+ // Existing tone recovery output -> C7 -> R10 -> VR2 -> unity buffer.
+ // R10 is reduced from 4k7 to 470R and C7 increased from 1uF to
+ // 2.2uF, retaining bass response with the lower total resistance.
+ // Linear 10k pot into high-impedance buffer; no new gain stage.
+ double outputSeriesR=470.,outputPotR=10000.,outputCapF=2.2e-6,outputDivider=10000./10470.;
  void prepare(double sr){*this=SuperDrive{};rate=sr;}
  static double current(double v,bool open){
   const bool pos=v>=0.;const double mag=std::abs(v);
@@ -33,10 +38,12 @@ struct SuperDrive {
   return .5*(lo+hi);
  }
  void set(const PedalSettings& s){
-  if(!first&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.levelDb==previous.levelDb)return;
-  previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;feedbackGain=1.+100.*s.drive*s.drive;level=studioDb(s.levelDb);
+  if(!first&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.level==previous.level)return;
+  previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;feedbackGain=1.+100.*s.drive*s.drive;level=std::clamp(s.level,0.,1.);
   auto pole=[&](double f){return std::exp(-2*studioPi*std::clamp(f,1.,rate*.45)/rate);};
   hp=pole(open?480.:720.);lp=pole(850.*std::pow(12.,s.tone));op=pole(std::clamp(3e6/feedbackGain,40.,rate*.45));
+  outputDivider=outputPotR/(outputSeriesR+outputPotR);
+  outputPole=std::exp(-1./(rate*(outputSeriesR+outputPotR)*outputCapF));
   if(first){mix=enabled?1.:0.;first=false;}
  }
  double tick(double input){
@@ -52,9 +59,10 @@ struct SuperDrive {
   slew=std::copysign(mag<=knee?mag:knee+(rail-knee)*std::tanh((mag-knee)/(rail-knee)),bandwidth);
   bandwidth=std::clamp(bandwidth,-negativeRail,positiveRail);
   toneState=lp*toneState+(1.-lp)*slew;
-  // Same stock 1.25 makeup and independent post circuit Level as pedal plugin.
-  // No normalisation against dry input; positive dB directly boosts the amp drive.
-  const double wet=toneState*1.25*level/volts;
+  // Existing tone-stage response approximation, AC-coupled into the
+  // passive level divider. No arbitrary post-circuit gain or normalization.
+  outputDc=outputPole*outputDc+(1.-outputPole)*toneState;
+  const double wet=(toneState-outputDc)*outputDivider*level/volts;
   return input+(wet-input)*mix;
  }
 };

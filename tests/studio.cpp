@@ -22,18 +22,30 @@ Result pedalMeasure(PedalSettings s,double amplitude,double freq,int rate){
 int main(){try{
  for(int rate:{48000,96000}){
   SuperDrive off;off.prepare(rate);off.set({});for(int i=0;i<1000;++i){double x=.2*std::sin(i*.052);check(off.tick(x)==x,"pedal bypass");}
-  PedalSettings s;s.enabled=true;s.drive=.25;auto a=pedalMeasure(s,.06,1000,rate);
-  s.levelDb=12;auto b=pedalMeasure(s,.06,1000,rate);check(std::abs(20*std::log10(b.rms/a.rms)-12)<1e-9,"true level +12dB");
-  s.levelDb=18;auto c=pedalMeasure(s,.06,1000,rate);check(std::abs(20*std::log10(c.rms/a.rms)-18)<1e-9,"true level +18dB");
-  s.levelDb=0;s.open=true;auto o=pedalMeasure(s,.06,1000,rate);
-  std::cout<<rate<<" pedal level +12="<<20*std::log10(b.rms/a.rms)<<" +18="<<20*std::log10(c.rms/a.rms)<<" stock THD="<<100*a.thd<<"% open THD="<<100*o.thd<<"% stock "<<a.ns<<" ns/sample open "<<o.ns<<" ns/sample\n";
-  check(o.thd<a.thd,"open cleaner mid drive");
-  for(double drive:{0.,.5,1.})for(bool open:{false,true}){
-   s.drive=drive;s.open=open;s.levelDb=18;auto d=pedalMeasure(s,.3,330,rate);check(d.rms<12,"pedal bounded");
+  PedalSettings s;s.enabled=true;s.drive=.15;s.level=.5;
+  auto a=pedalMeasure(s,.01,1000,rate);s.level=1.;auto b=pedalMeasure(s,.01,1000,rate);
+  check(std::abs(20*std::log10(b.rms/a.rms)-20*std::log10(2.))<1e-9,"passive level ratio");
+  s.level=0.;auto mute=pedalMeasure(s,.01,1000,rate);check(mute.rms==0.,"level zero");
+  s.level=.75;s.drive=.25;auto stock=pedalMeasure(s,.06,1000,rate);s.open=true;auto o=pedalMeasure(s,.06,1000,rate);
+  std::cout<<rate<<" full vs half level "<<20*std::log10(b.rms/a.rms)<<" dB, stock THD "<<100*stock.thd<<"% open THD "<<100*o.thd<<"%\n";
+  check(o.thd<stock.thd,"open cleaner mid drive");
+  for(bool open:{false,true}){
+   s.drive=.15;s.open=open;s.level=1.;
+   SuperDrive factory,mod;factory.prepare(rate);mod.prepare(rate);
+   factory.outputSeriesR=4700.;factory.outputCapF=1e-6;factory.set(s);mod.set(s);
+   for(int i=0;i<rate/5;++i){double x=.1*std::sin(2*studioPi*1000*i/rate);factory.tick(x);mod.tick(x);}
+   double sq=0.,stockSq=0.,inSq=0.;for(int i=0;i<rate/5;++i){
+    double x=.1*std::sin(2*studioPi*1000*i/rate),y=mod.tick(x),z=factory.tick(x);
+    check(std::isfinite(y)&&std::abs(y)<2.,"physical pedal output bounded");
+    sq+=y*y;stockSq+=z*z;inSq+=x*x;
+   }
+   double improvement=10*std::log10(sq/stockSq);
+   std::cout<<rate<<" mode "<<open<<" R10/C7 recovery "<<improvement<<" dB; full pot insertion gain "<<10*std::log10(sq/inSq)<<" dB\n";
+   check(improvement>2.9&&improvement<3.1&&sq>inSq,"component-derived boost");
   }
   // The Open mod runs at 16V; stock stays at 9V. The rail scale must
   // not change the clipping threshold, low-level gain or Level boost.
-  SuperDrive high,old;PedalSettings hot{true,true,.15,.5,0.};
+  SuperDrive high,old;PedalSettings hot{true,true,.15,.5,1.};
   high.prepare(rate);old.prepare(rate);high.set(hot);old.set(hot);
   check(high.positiveRail==7.6&&high.negativeRail==7.4,"16V open rails");
   old.positiveRail=4.1;old.negativeRail=3.9;

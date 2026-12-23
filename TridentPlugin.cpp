@@ -89,7 +89,7 @@ class Trident final:public AudioProcessor {
    for(auto k:{"Pedal on","Pedal open"})p.add(std::make_unique<AudioParameterBool>(ParameterID{id(i,k),1},name(k),false));
    number(id(i,"Pedal drive"),name("Pedal drive"),0,1,.15f);
    number(id(i,"Pedal tone"),name("Pedal tone"),0,1,.5f);
-   number(id(i,"Pedal level"),name("Pedal level"),-36,18,0,.1f);
+   number(id(i,"Pedal level"),name("Pedal level"),0,1,.75f,.001f);
   }
   for(auto k:{"Console EQ","Console iron"})p.add(std::make_unique<AudioParameterBool>(ParameterID{k,1},k,false));
   for(auto k:{"Console low","Console mid","Console high"})number(k,k,-12,12,0,.1f);
@@ -170,7 +170,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.7 2x":"TRIDENT 0.1.7";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.8 2x":"TRIDENT 0.1.8";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -201,7 +201,7 @@ public:
    const char* mixLabels[]={"HP Hz","LP Hz","Align ms","Pan","Level dB"};
    for(int i=0;i<count;++i){
     auto& s=strips[i];for(int k=0;k<6;++k)dial(s.amps[k],id(i,ampFields[k]),ampFields[k],colours[i]);
-    dial(s.pedal[0],id(i,"Pedal drive"),"Drive",colours[i]);dial(s.pedal[1],id(i,"Pedal tone"),"Tone",colours[i]);dial(s.pedal[2],id(i,"Pedal level"),"Level dB",colours[i]);
+    dial(s.pedal[0],id(i,"Pedal drive"),"Drive",colours[i]);dial(s.pedal[1],id(i,"Pedal tone"),"Tone",colours[i]);dial(s.pedal[2],id(i,"Pedal level"),"Level",colours[i]);
     s.pedalOnA=std::make_unique<BA>(p.state,id(i,"Pedal on"),s.pedalOn);s.pedalOpenA=std::make_unique<BA>(p.state,id(i,"Pedal open"),s.pedalOpen);
     addAndMakeVisible(s.pedalOn);addAndMakeVisible(s.pedalOpen);
     for(int k=0;k<5;++k)dial(s.mix[k],id(i,mixFields[k]),mixLabels[k],colours[i],k==4);
