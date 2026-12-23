@@ -1,4 +1,4 @@
-# TRIDENT 0.1.3 — Emerald listening prototype
+# TRIDENT 0.1.4 — Emerald listening prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -27,3 +27,6 @@ Emerald Boutique gain wiper now has the 1.5nF ground capacitor and 470k grid sto
 
 ### 0.1.3 mode names
 Modern (previously HG) and Classic (previously Boutique) are presented by a two-item selector. The original parameter ID and serialized 0/1 meaning are retained. No DSP changes; new VST3 identities preserve previous audition builds.
+
+### 0.1.4 — Modern Ultra coupling
+Shared UHG 0.4.87 Modern preamp uses 510pF and 3nF in the first and second coupling networks, realistic nominal equivalents to Diamond Ultra. Classic and all other circuitry unchanged. Full local DSP test passed. Matched sweep: 80Hz normalized to 1kHz increases 3.23dB at gain 3 clean, .96dB at gain 7 driven. Windows build/listening and CPU benchmarking pending.

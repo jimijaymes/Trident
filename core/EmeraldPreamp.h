@@ -10,7 +10,7 @@ struct EmeraldCircuit {
  explicit EmeraldCircuit(EmeraldVoice voice):high(voice==EmeraldVoice::HighGain),
   rk1(2000.),rp2(high?100000.:220000.),rk2(high?2700.:1500.),
   ck2(high?2.2e-6:.1e-6),rk3(high?2700.:1100.),rk4(1200.),
-  c1(high?470e-12:1.5e-9),c2(high?1.5e-9:22e-9),gainAWiperCap(high?0.:1.5e-9),
+  c1(high?510e-12:1.5e-9),c2(high?3.0e-9:22e-9),gainAWiperCap(high?0.:1.5e-9),
   gainAShunt(high?0.:240000.),inter2Series(470000.),inter2Leak(high?220000.:470000.),
   edgeR(high?0.:100000.),edgeC(high?0.:10e-9),snubber(high?680e-12:0.){}
  static constexpr double pot=500000.,driverSeries=470000.,driverCoupling=10e-9,
