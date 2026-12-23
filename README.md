@@ -1,4 +1,4 @@
-# TRIDENT 0.1.9 — Feedback-corrected pedal prototype
+# TRIDENT 0.1.10 — Feedback-corrected pedal prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -54,3 +54,10 @@ Supersedes the unrestricted digital pedal-level gain and 1.25 makeup. Both modes
 Both pedal modes now model the 33k fixed feedback resistor plus 1M Drive pot over 4.7k (minimum high-frequency small-signal gain 8.02, maximum 220.79). Existing quadratic effective knob taper retained. Diode feedback I/V strength scales with resistance, preserving the previous calibration at 470k; existing solver/rail/filter topology unchanged. Stock and Open retain their respective 9V/16V rails, diode choices and feedback HP corners. Passive output modification stays unchanged. This is a reduced-order model; the active tone stage and individual diode parameters are not measured circuit equivalents.
 
 At 48 kHz, full Level, zero Drive, Tone .5, 1 kHz sine at .03 FS peak: Stock +13.94 dB insertion gain / 9.26% THD; Open +15.93 dB / 1.80% THD. At .01 FS peak both modes are effectively linear in the model. These are isolated DSP results, not measured hardware. The previous 0.1.8 output resistor/coupling cap modification remains in both modes.
+
+## 0.1.10 listening build
+Each lane selects Yellow Drive (default, SD-1 inspired, optional Open 16V) or Black Drive (9V RAT inspired, clockwise darkening Filter). OD bypass remains independent. Level, Drive and Tone/Filter positions are shared across the two choices within each lane. Open is retained but ignored on Black Drive. Switching uses a 5 ms crossfade within the existing 1x/2x path. New plugin IDs preserve 0.1.9 as a separate audition build.
+
+Yellow Drive uses the revised active tone network and existing passive Level mod. Black Drive reuses the Ultimate Distortion Collection 0.2.2 RAT feedback circuit and diode response with the same fixed 0.60 output calibration. No automatic normalization. Black Drive is the stock RAT voicing only. The three amps, console and IR routing are unchanged.
+
+At 48k, 1kHz, .03 FS peak, Tone .5, Drive 0 and full Level, Yellow measured +11.14dB (Open +13.15dB). At 4kHz the Black filter sweep reduced output by 18.97dB. A two-tone comparison against the collection RAT at 48/96k, four Drive positions and three Filter positions showed <0.00062% relative RMS error at full Level. These are isolated DSP results. Windows hosts and listening remain unverified.

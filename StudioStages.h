@@ -3,17 +3,19 @@
 #include <array>
 #include <cmath>
 #include "OverdriveFeedback.h"
+#include "BlackDrive.h"
+#include "ActiveTone.h"
 namespace uhg::trident {
 constexpr double studioPi=3.14159265358979323846;
 inline double studioDb(double db){return std::pow(10.,db/20.);}
-struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,level=.75;};
+struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,level=.75;bool black=false;};
 // Port of guitaroverdrive SD-1 feedback/compensated op-amp model.
 // Open combines the source plugin's larger feedback capacitor and asymmetric
 // two-silicon/LED clipping option; a circuit-inspired modification, not a named clone.
 struct SuperDrive {
  double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,feedbackStrength=5.2,level=.75,outputDc=0.,outputPole=0.,rate=48000.,mix=0.;
  bool enabled=false,open=false,first=true;
- PedalSettings previous{};
+ PedalSettings previous{};BlackDrive blackDrive; jj::pedals::ActiveTone activeTone; double blackMix=0.;
  // Same supply scaling as Guitar Overdrive: half the extra supply voltage
  // on each rail; silicon/LED forward voltages and drive network stay fixed.
  double positiveRail=4.1,negativeRail=3.9;
@@ -39,7 +41,8 @@ struct SuperDrive {
   return .5*(lo+hi);
  }
  void set(const PedalSettings& s){
-  if(!first&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.level==previous.level)return;
+  if(!first&&s.black==previous.black&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.level==previous.level)return;
+  blackDrive.set(rate,s.tone);if(first||(!enabled&&mix==0.))blackMix=s.black?1.:0.;
   previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;const double rf=jj::overdrive::feedbackResistance(true,std::clamp(s.drive,0.,1.));feedbackGain=jj::overdrive::feedbackGain(rf);feedbackStrength=jj::overdrive::diodeStrength(true,rf);level=std::clamp(s.level,0.,1.);
   auto pole=[&](double f){return std::exp(-2*studioPi*std::clamp(f,1.,rate*.45)/rate);};
   hp=pole(open?480.:720.);lp=pole(850.*std::pow(12.,s.tone));op=pole(std::clamp(3e6/feedbackGain,40.,rate*.45));
@@ -52,19 +55,23 @@ struct SuperDrive {
   mix=std::clamp(mix+(enabled?1.:-1.)/(.005*rate),0.,1.);
   // Both projects use the same -14 dBFS peak / 0dBu voltage convention.
   constexpr double volts=5.492;
-  const double x=input*volts;low=hp*low+(1.-hp)*x;
+  const double x=input*volts;
+  blackMix=std::clamp(blackMix+(previous.black?1.:-1.)/(.005*rate),0.,1.);
+  const double black=blackMix>0.?blackDrive.tick(x,previous.drive,rate)*level/volts:0.;
+  if(blackMix==1.)return input+(black-input)*mix;
+  low=hp*low+(1.-hp)*x;
   const double target=x+solve((x-low)*(feedbackGain-1.),open,feedbackStrength);
   const double slewed=slew+std::clamp(target-slew,-1e6/rate,1e6/rate);
   bandwidth=op*bandwidth+(1.-op)*slewed;
   const double rail=bandwidth>=0.?positiveRail:negativeRail,knee=.85*rail,mag=std::abs(bandwidth);
   slew=std::copysign(mag<=knee?mag:knee+(rail-knee)*std::tanh((mag-knee)/(rail-knee)),bandwidth);
   bandwidth=std::clamp(bandwidth,-negativeRail,positiveRail);
-  toneState=lp*toneState+(1.-lp)*slew;
-  // Existing tone-stage response approximation, AC-coupled into the
+  toneState=std::clamp(activeTone.tick(slew,previous.tone,true,rate),-negativeRail,positiveRail);
+  // Active tone-stage output, AC-coupled into the
   // passive level divider. No arbitrary post-circuit gain or normalization.
   outputDc=outputPole*outputDc+(1.-outputPole)*toneState;
   const double wet=(toneState-outputDc)*outputDivider*level/volts;
-  return input+(wet-input)*mix;
+  return input+(wet+(black-wet)*blackMix-input)*mix;
  }
 };
 struct ConsoleSettings {bool eq=false,iron=false;double lowDb=0.,midDb=0.,highDb=0.,driveDb=0.;int lowFreq=1,midFreq=2,hp=0;};

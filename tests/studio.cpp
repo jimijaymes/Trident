@@ -64,6 +64,13 @@ int main(){try{
   check(highKnee<oldKnee&&highSq>oldSq,"open higher headroom");
   std::cout<<rate<<" hot input: 9V knee "<<100.*oldKnee/(rate/10)<<"%, 16V knee "<<100.*highKnee/(rate/10)<<"%, RMS change "<<10*std::log10(highSq/oldSq)<<" dB\n";
   hot.open=false;high.set(hot);check(high.positiveRail==4.1&&high.negativeRail==3.9,"stock 9V rails");
+  PedalSettings black{true,false,.45,0.,1.,true};
+  auto bright=pedalMeasure(black,.05,4000,rate);
+  black.tone=1.;auto dark=pedalMeasure(black,.05,4000,rate);
+  check(dark.rms<bright.rms*.5,"Black filter direction");
+  black.open=true;check(pedalMeasure(black,.05,4000,rate).rms==dark.rms,"Black independent of Yellow Open");
+  black.level=.5;check(std::abs(pedalMeasure(black,.05,4000,rate).rms/dark.rms-.5)<1e-9,"Black pot");
+  std::cout<<rate<<" Black filter change 4k "<<20*std::log10(dark.rms/bright.rms)<<" dB\n";
   ConsoleBus bus;bus.prepare(rate);bus.set({});for(int i=0;i<1000;++i){double x=.2*std::sin(i*.052);check(bus.tick(x,0)==x&&bus.tick(x,1)==x,"console bypass");}
   ConsoleSettings eq;eq.eq=true;eq.iron=true;eq.lowDb=6;eq.midDb=-4;eq.highDb=3;eq.driveDb=6;eq.hp=1;bus.set(eq);
   volatile double acc=0;auto start=std::chrono::steady_clock::now();
@@ -77,6 +84,11 @@ int main(){try{
   Settings s;s.pedal.enabled=true;s.pedal.open=lane==2;
   auto a=std::make_unique<AmpLane>();a->prepare(48000,lane,s,factor);
   for(int i=0;i<2400;++i){double y=a->tick(.07*std::sin(i*.052));check(std::isfinite(y)&&std::abs(y)<10,"pedal amp integration");}
+  s.pedal.black=true;a->set(lane,s);
+  double peak=0;for(int i=0;i<2400;++i){double y=a->tick(.07*std::sin(i*.052));check(std::isfinite(y)&&std::abs(y)<10,"Black amp integration");if(i>960)peak=std::max(peak,std::abs(y));}
+  check(peak>1e-7&&a->pedal.blackMix==1.,"Black selection");
+  s.pedal.black=false;a->set(lane,s);for(int i=0;i<960;++i)a->tick(.01);
+  check(a->pedal.blackMix==0.,"Yellow reselection");
   s.pedal.enabled=false;a->set(lane,s);for(int i=0;i<480;++i)a->tick(0.);
   check(a->pedal.mix==0.,"pedal bypass fade"); 
  }
