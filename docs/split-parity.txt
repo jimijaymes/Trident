@@ -1,0 +1,25 @@
+EQ cache maximum error 0; stock midpoint 0
+48000,1,0,0,peak=0.541533,split_relative_error=0
+48000,1,0,1,peak=0.547955,split_relative_error=0
+48000,1,1,0,peak=0.583174,split_relative_error=0
+48000,1,1,1,peak=0.585409,split_relative_error=0
+48000,1,2,0,peak=0.382351,split_relative_error=0
+48000,1,2,1,peak=0.357589,split_relative_error=0
+48000,2,0,0,peak=0.53987,split_relative_error=0
+48000,2,0,1,peak=0.541059,split_relative_error=0
+48000,2,1,0,peak=0.583404,split_relative_error=0
+48000,2,1,1,peak=0.585809,split_relative_error=0
+48000,2,2,0,peak=0.382534,split_relative_error=0
+48000,2,2,1,peak=0.357594,split_relative_error=0
+96000,1,0,0,peak=0.543143,split_relative_error=0
+96000,1,0,1,peak=0.549358,split_relative_error=0
+96000,1,1,0,peak=0.584549,split_relative_error=0
+96000,1,1,1,peak=0.586973,split_relative_error=0
+96000,1,2,0,peak=0.385138,split_relative_error=0
+96000,1,2,1,peak=0.357744,split_relative_error=0
+96000,2,0,0,peak=0.541506,split_relative_error=0
+96000,2,0,1,peak=0.542369,split_relative_error=0
+96000,2,1,0,peak=0.584649,split_relative_error=0
+96000,2,1,1,peak=0.587161,split_relative_error=0
+96000,2,2,0,peak=0.385255,split_relative_error=0
+96000,2,2,1,peak=0.357767,split_relative_error=0

@@ -1,0 +1,5 @@
+build/
+.local-build
+*.exe
+*.o
+*.vst3/
