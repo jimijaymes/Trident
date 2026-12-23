@@ -13,7 +13,7 @@ constexpr int preFactor=2;
 constexpr int preFactor=1;
 #endif
 const char* names[count]={"AMERICAN DIAMOND","VELOCIRAPTOR","EMERALD"};
-const char* voices[count]={"Modern","Modded 80s","Modern 50W"};
+const char* voices[count]={"Modern","Modded 80s","Modern 50W power"};
 const Colour colours[count]={Colour(0xffbb6260),Colour(0xffdca766),Colour(0xff68b8a7)};
 String id(int i,const char* key){return "lane"+String(i+1)+"_"+key;}
 class Trident final:public AudioProcessor {
@@ -72,7 +72,7 @@ class Trident final:public AudioProcessor {
    auto name=[&](const char* field){return String(names[i])+" "+field;};
    auto knob=[&](const char* field,float value){number(id(i,field),name(field),0,1,value);};
    auto flag=[&](const char* field,bool value){p.add(std::make_unique<AudioParameterBool>(ParameterID{id(i,field),1},name(field),value));};
-   knob("Gain",.65f);knob("Bass",.5f);knob("Mid",.5f);knob("Treble",.5f);knob("Master",.35f);number(id(i,"Presence"),name("Presence"),0,1,.5f);if(i==2){knob("Resonance",.5f);flag("Boutique voice",false);}
+   knob("Gain",.65f);knob("Bass",.5f);knob("Mid",.5f);knob("Treble",.5f);knob("Master",.35f);number(id(i,"Presence"),name("Presence"),0,1,.5f);if(i==2){knob("Resonance",.5f);p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Boutique voice"),1},name("Mode"),StringArray{"Modern","Classic"},0));}
    if(i==1)flag("Boost",false);
    flag("On",true);flag("Solo",false);flag("Invert",false);flag("Cab bypass",false);
    p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Input"),1},name("Input"),StringArray{"Mono","Left","Right"},0));
@@ -150,7 +150,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.2 2x":"TRIDENT 0.1.2";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.3 2x":"TRIDENT 0.1.3";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -160,7 +160,7 @@ public:
   using SA=AP::SliderAttachment;using BA=AP::ButtonAttachment;using CA=AP::ComboBoxAttachment;
   Trident& owner;
   struct Dial {Label label;Slider slider;std::unique_ptr<SA> attach;};
-  struct Strip {std::array<Dial,6> amps;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"},emeraldBoutique{"Boutique"};ComboBox input;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA,emeraldVoiceA;std::unique_ptr<CA> inputA;};
+  struct Strip {std::array<Dial,6> amps;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
   std::array<Strip,count> strips;Dial input,output;std::unique_ptr<FileChooser> chooser;
   Editor(Trident& p):AudioProcessorEditor(p),owner(p){
    setSize(1050,749);
@@ -182,7 +182,7 @@ public:
     for(int k=0;k<5;++k)dial(s.mix[k],id(i,mixFields[k]),mixLabels[k],colours[i],k==4);
     s.onA=std::make_unique<BA>(p.state,id(i,"On"),s.on);s.soloA=std::make_unique<BA>(p.state,id(i,"Solo"),s.solo);s.invertA=std::make_unique<BA>(p.state,id(i,"Invert"),s.invert);s.bypassA=std::make_unique<BA>(p.state,id(i,"Cab bypass"),s.cabBypass);
     for(auto* item:{&s.on,&s.solo,&s.invert,&s.cabBypass})addAndMakeVisible(*item);
-    if(i==2){dial(s.resonance,id(i,"Resonance"),"Resonance",colours[i]);s.emeraldVoiceA=std::make_unique<BA>(p.state,id(i,"Boutique voice"),s.emeraldBoutique);addAndMakeVisible(s.emeraldBoutique);}
+    if(i==2){dial(s.resonance,id(i,"Resonance"),"Resonance",colours[i]);s.emeraldMode.addItemList(StringArray{"Modern","Classic"},1);s.emeraldVoiceA=std::make_unique<CA>(p.state,id(i,"Boutique voice"),s.emeraldMode);addAndMakeVisible(s.emeraldMode);}
     if(i==1){s.boostA=std::make_unique<BA>(p.state,id(i,"Boost"),s.boost);addAndMakeVisible(s.boost);}
     s.input.addItemList(StringArray{"Mono sum","Left input","Right input"},1);s.inputA=std::make_unique<CA>(p.state,id(i,"Input"),s.input);addAndMakeVisible(s.input);
     s.file.setColour(Label::textColourId,Colour(0xffaab8bb));s.file.setJustificationType(Justification::centredLeft);addAndMakeVisible(s.file);addAndMakeVisible(s.load);
@@ -215,7 +215,7 @@ public:
     auto& s=strips[i];int x=18+i*340;
     s.on.setBounds(x+15,162,62,24);s.solo.setBounds(x+81,162,64,24);s.input.setBounds(x+152,160,165,28);
     if(i==1){s.input.setBounds(x+212,160,105,28);s.boost.setBounds(x+143,162,68,24);}
-    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,190+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,344,100,76});s.emeraldBoutique.setBounds(x+133,369,136,27);}
+    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,190+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,344,100,76});s.emeraldMode.setBounds(x+133,369,136,27);}
     s.load.setBounds(x+22,461,78,28);s.file.setBounds(x+108,461,200,28);
     s.cabBypass.setBounds(x+22,493,112,24);s.invert.setBounds(x+142,493,55,24);
     for(int k=0;k<4;++k)place(s.mix[k],{x+21+(k%2)*99,527+(k/2)*89,96,86});

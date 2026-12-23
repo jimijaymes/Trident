@@ -1,15 +1,15 @@
-# TRIDENT 0.1.2 — Emerald listening prototype
+# TRIDENT 0.1.3 — Emerald listening prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
-- American Diamond Modern (early red), Velociraptor Modded 80s (switchable native Boost, default off), Emerald (HG/Boutique voicing switch).
+- American Diamond Modern (early red), Velociraptor Modded 80s (switchable native Boost, default off), Emerald (Modern/Classic mode switch).
 - Each lane: gain, bass, mid, treble, master, presence (Emerald also has resonance), independent mono IR, HP/LP, polarity, alignment, pan, level, input mono/L/R, on/solo.
 - Exactly three mono amp engines at maximum. Disabled and inaudible lanes skip rendering after a short fade; no duplicated stereo processing.
 - Main build: Light, 1x preamp / 1x power. Independent 2x preamp comparison build, around 64 samples FIR latency, distinct plugin ID. Use 48 kHz and 1x for first listening, particularly with all three lanes. Import your own IRs; no bundled IRs.
 - Each amplifier uses the nonlinear output iron, winding copper loss, leakage and lumped parasitics from UHG's Power-edition modelling. The previous supply/bias model is retained intentionally for this first listening build; there is no newly enabled rectified supply/choke modelling.
 
 ## Circuit detail
-Emerald uses the same corrected Trial 6 preamp and loaded master as UHG 0.4.85, linked to Diamond Modern 50W. The dedicated feedback network uses a fixed 115k resistor (approximately midpoint of UHG's damping control), fixed 330nF presence and 4.7nF resonance capacitors selected from the middle options of UHG's Modern cap switches. These are deliberate component choices, not a digital EQ. The Diamond Modern power profile uses the larger-core iron. Legacy supply policy remains as in TRIDENT 0.1.0. HG is the default, Boutique is selectable; both share one preamp and power engine. The other two lanes are unchanged.
+Emerald uses the same corrected Trial 6 preamp and loaded master as UHG 0.4.85, linked to Diamond Modern 50W. The dedicated feedback network uses a fixed 115k resistor (approximately midpoint of UHG's damping control), fixed 330nF presence and 4.7nF resonance capacitors selected from the middle options of UHG's Modern cap switches. These are deliberate component choices, not a digital EQ. The Diamond Modern power profile uses the larger-core iron. Legacy supply policy remains as in TRIDENT 0.1.0. Modern is the default, Classic is selectable; both share one preamp and power engine. The other two lanes are unchanged.
 
 ## Building
 Windows x64 VST3 artifacts are uploaded by the GitHub Actions build for Light 1x and 2x. To build locally:
@@ -24,3 +24,6 @@ The vendored core includes the UHG 0.4.85 Boutique gain-wiper correction. The pr
 
 ### 0.1.2 correction
 Emerald Boutique gain wiper now has the 1.5nF ground capacitor and 470k grid stopper (Stray Cat October 2019 layout), with matching UHG solver-state correction. Emerald HG is unchanged; all three lane and both Emerald voice DSP tests passed locally at 48/96kHz and 1x/2x. Windows VST3 and listening remain unverified.
+
+### 0.1.3 mode names
+Modern (previously HG) and Classic (previously Boutique) are presented by a two-item selector. The original parameter ID and serialized 0/1 meaning are retained. No DSP changes; new VST3 identities preserve previous audition builds.
