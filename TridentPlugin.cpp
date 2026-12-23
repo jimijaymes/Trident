@@ -150,7 +150,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.1 2x":"TRIDENT 0.1.1";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.2 2x":"TRIDENT 0.1.2";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}

@@ -6,11 +6,11 @@ namespace uhg {
 enum class EmeraldVoice { Boutique, HighGain };
 struct EmeraldCircuit {
  bool high;
- double rk1,rp2,rk2,ck2,rk3,rk4,c1,c2,gainABright,gainAShunt,inter2Series,inter2Leak,edgeR,edgeC,snubber;
+ double rk1,rp2,rk2,ck2,rk3,rk4,c1,c2,gainAWiperCap,gainAShunt,inter2Series,inter2Leak,edgeR,edgeC,snubber;
  explicit EmeraldCircuit(EmeraldVoice voice):high(voice==EmeraldVoice::HighGain),
   rk1(2000.),rp2(high?100000.:220000.),rk2(high?2700.:1500.),
   ck2(high?2.2e-6:.1e-6),rk3(high?2700.:1100.),rk4(1200.),
-  c1(high?470e-12:1.5e-9),c2(high?1.5e-9:22e-9),gainABright(high?0.:1.5e-9),
+  c1(high?470e-12:1.5e-9),c2(high?1.5e-9:22e-9),gainAWiperCap(high?0.:1.5e-9),
   gainAShunt(high?0.:240000.),inter2Series(470000.),inter2Leak(high?220000.:470000.),
   edgeR(high?0.:100000.),edgeC(high?0.:10e-9),snubber(high?680e-12:0.){}
  static constexpr double pot=500000.,driverSeries=470000.,driverCoupling=10e-9,
@@ -43,7 +43,8 @@ struct EmeraldPreamp {
   double p=stage[0].process(input,a,dt,c.rk1,25e-6,false,false,220000.);
   // Two mechanically linked 500k audio tracks, permanently after V1 and V2.
   // Both voices share the 470k series attenuator ahead of B.
-  double v=link[0].process(p,dt,c.c1,g,c.gainABright,1.,c.high?1e6:0.,1e6,stage[1].cath,0.,c.pot,38000.,153e-12,-1.,0.,c.gainAShunt,0.,0.,c.gridStop);
+  // Boutique: wiper-to-ground capacitor and 470k grid stopper; HG unchanged.
+  double v=link[0].process(p,dt,c.c1,g,0.,1.,c.high?1e6:0.,1e6,stage[1].cath,0.,c.pot,38000.,153e-12,-1.,0.,c.gainAShunt,0.,c.gainAWiperCap,c.high?c.gridStop:470000.);
   p=stage[1].process(v,b,dt,c.rk2,c.ck2,false,false,c.rp2);
   v=link[1].process(p,dt,c.c2,g,0.,c.inter2Series,0.,c.inter2Leak,stage[2].cath,0.,c.pot,38000.,153e-12,-1.,0.,0.,c.edgeR,c.edgeC,c.gridStop);
   p=stage[2].process(v,b,dt,c.rk3,1e-6,false,false,100000.);
