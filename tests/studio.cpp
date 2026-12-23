@@ -26,9 +26,13 @@ int main(){try{
   auto a=pedalMeasure(s,.01,1000,rate);s.level=1.;auto b=pedalMeasure(s,.01,1000,rate);
   check(std::abs(20*std::log10(b.rms/a.rms)-20*std::log10(2.))<1e-9,"passive level ratio");
   s.level=0.;auto mute=pedalMeasure(s,.01,1000,rate);check(mute.rms==0.,"level zero");
-  s.level=.75;s.drive=.25;auto stock=pedalMeasure(s,.06,1000,rate);s.open=true;auto o=pedalMeasure(s,.06,1000,rate);
+  s.level=1.;s.drive=0.;auto stock=pedalMeasure(s,.03,1000,rate);s.open=true;auto o=pedalMeasure(s,.03,1000,rate);
   std::cout<<rate<<" full vs half level "<<20*std::log10(b.rms/a.rms)<<" dB, stock THD "<<100*stock.thd<<"% open THD "<<100*o.thd<<"%\n";
-  check(o.thd<stock.thd,"open cleaner mid drive");
+  check(o.thd<stock.thd,"open cleaner zero drive");
+  check(stock.rms>.03/std::sqrt(2.)&&o.rms>stock.rms,"actual zero-drive boost");
+  check(std::abs(jj::overdrive::feedbackGain(jj::overdrive::feedbackResistance(true,0.))-8.02127659574468)<1e-10,"SD fixed resistor");
+  check(std::abs(jj::overdrive::feedbackGain(jj::overdrive::feedbackResistance(true,1.))-220.7872340425532)<1e-10,"SD maximum feedback");
+  std::cout<<rate<<" zero-drive insertion gain stock "<<20*std::log10(stock.rms/(.03/std::sqrt(2.)))<<" dB open "<<20*std::log10(o.rms/(.03/std::sqrt(2.)))<<" dB\n";
   for(bool open:{false,true}){
    s.drive=.15;s.open=open;s.level=1.;
    SuperDrive factory,mod;factory.prepare(rate);mod.prepare(rate);
@@ -45,11 +49,11 @@ int main(){try{
   }
   // The Open mod runs at 16V; stock stays at 9V. The rail scale must
   // not change the clipping threshold, low-level gain or Level boost.
-  SuperDrive high,old;PedalSettings hot{true,true,.15,.5,1.};
+  SuperDrive high,old;PedalSettings hot{true,true,0.,.5,1.};
   high.prepare(rate);old.prepare(rate);high.set(hot);old.set(hot);
   check(high.positiveRail==7.6&&high.negativeRail==7.4,"16V open rails");
   old.positiveRail=4.1;old.negativeRail=3.9;
-  for(int i=0;i<rate/10;++i){double x=.06*std::sin(2*studioPi*1000*i/rate);check(high.tick(x)==old.tick(x),"unchanged below rail knee");}
+  for(int i=0;i<rate/10;++i){double x=.01*std::sin(2*studioPi*1000*i/rate);check(high.tick(x)==old.tick(x),"unchanged below rail knee");}
   double highSq=0,oldSq=0;int highKnee=0,oldKnee=0;
   for(int i=0;i<rate/10;++i){
    double x=.8*std::sin(2*studioPi*1000*i/rate),a=high.tick(x),b=old.tick(x);

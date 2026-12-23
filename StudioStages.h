@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "OverdriveFeedback.h"
 namespace uhg::trident {
 constexpr double studioPi=3.14159265358979323846;
 inline double studioDb(double db){return std::pow(10.,db/20.);}
@@ -10,7 +11,7 @@ struct PedalSettings {bool enabled=false,open=false;double drive=.15,tone=.5,lev
 // Open combines the source plugin's larger feedback capacitor and asymmetric
 // two-silicon/LED clipping option; a circuit-inspired modification, not a named clone.
 struct SuperDrive {
- double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,level=.75,outputDc=0.,outputPole=0.,rate=48000.,mix=0.;
+ double low=0.,bandwidth=0.,slew=0.,toneState=0.,hp=0.,lp=0.,op=0.,feedbackGain=1.,feedbackStrength=5.2,level=.75,outputDc=0.,outputPole=0.,rate=48000.,mix=0.;
  bool enabled=false,open=false,first=true;
  PedalSettings previous{};
  // Same supply scaling as Guitar Overdrive: half the extra supply voltage
@@ -30,16 +31,16 @@ struct SuperDrive {
   const double nl=vt*std::expm1(std::min(12.,ex/std::max(.005,vt)));
   return std::copysign(nl/(1.+series*nl)+ex*ex/(1.+ex)*.25,v);
  }
- static double solve(double x,bool open){
+ static double solve(double x,bool open,double strength){
   const double knee=.62*(open?(x>=0?1.3:1.65):(x>=0?.65:1.3));
   if(std::abs(x)<=knee)return x; // exact zero diode current, no iteration.
   double lo=std::min(0.,x),hi=std::max(0.,x);
-  for(int i=0;i<22;++i){const double v=.5*(lo+hi);if(v+5.2*current(v,open)>x)hi=v;else lo=v;}
+  for(int i=0;i<22;++i){const double v=.5*(lo+hi);if(v+strength*current(v,open)>x)hi=v;else lo=v;}
   return .5*(lo+hi);
  }
  void set(const PedalSettings& s){
   if(!first&&s.enabled==previous.enabled&&s.open==previous.open&&s.drive==previous.drive&&s.tone==previous.tone&&s.level==previous.level)return;
-  previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;feedbackGain=1.+100.*s.drive*s.drive;level=std::clamp(s.level,0.,1.);
+  previous=s;enabled=s.enabled;open=s.open;positiveRail=open?7.6:4.1;negativeRail=open?7.4:3.9;const double rf=jj::overdrive::feedbackResistance(true,std::clamp(s.drive,0.,1.));feedbackGain=jj::overdrive::feedbackGain(rf);feedbackStrength=jj::overdrive::diodeStrength(true,rf);level=std::clamp(s.level,0.,1.);
   auto pole=[&](double f){return std::exp(-2*studioPi*std::clamp(f,1.,rate*.45)/rate);};
   hp=pole(open?480.:720.);lp=pole(850.*std::pow(12.,s.tone));op=pole(std::clamp(3e6/feedbackGain,40.,rate*.45));
   outputDivider=outputPotR/(outputSeriesR+outputPotR);
@@ -52,7 +53,7 @@ struct SuperDrive {
   // Both projects use the same -14 dBFS peak / 0dBu voltage convention.
   constexpr double volts=5.492;
   const double x=input*volts;low=hp*low+(1.-hp)*x;
-  const double target=x+solve((x-low)*(feedbackGain-1.),open);
+  const double target=x+solve((x-low)*(feedbackGain-1.),open,feedbackStrength);
   const double slewed=slew+std::clamp(target-slew,-1e6/rate,1e6/rate);
   bandwidth=op*bandwidth+(1.-op)*slewed;
   const double rail=bandwidth>=0.?positiveRail:negativeRail,knee=.85*rail,mag=std::abs(bandwidth);

@@ -1,4 +1,4 @@
-# TRIDENT 0.1.8 — Circuit level prototype
+# TRIDENT 0.1.9 — Feedback-corrected pedal prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -48,3 +48,9 @@ Stock remains at 9 V (positive/negative swing +4.1/-3.9 V). Open uses a 16 V sup
 
 ### 0.1.8 — Circuit-derived pedal level
 Supersedes the unrestricted digital pedal-level gain and 1.25 makeup. Both modes use the actual post-tone passive output level network (R10 series resistor and 10k linear Level pot into a high-impedance unity buffer approximation). R10 changes from 4.7k to 470 ohms, C7 from 1uF to 2.2uF, reducing insertion loss by approximately 2.95dB in the passband and retaining bass. The unchanged drive/clip and approximate tone stages determine available voltage; there is no extra op-amp or digital boost. Level is now a 0–1 pot (default .75). Stock retains 9V silicon clipping, Open retains 16V two-silicon/LED clipping and 480Hz feedback corner. The circuit-inspired tone approximation is not a full SD-1 schematic solution. Earlier audition versions retain separate plugin identities.
+
+
+### 0.1.9 — SD-1 feedback resistance
+Both pedal modes now model the 33k fixed feedback resistor plus 1M Drive pot over 4.7k (minimum high-frequency small-signal gain 8.02, maximum 220.79). Existing quadratic effective knob taper retained. Diode feedback I/V strength scales with resistance, preserving the previous calibration at 470k; existing solver/rail/filter topology unchanged. Stock and Open retain their respective 9V/16V rails, diode choices and feedback HP corners. Passive output modification stays unchanged. This is a reduced-order model; the active tone stage and individual diode parameters are not measured circuit equivalents.
+
+At 48 kHz, full Level, zero Drive, Tone .5, 1 kHz sine at .03 FS peak: Stock +13.94 dB insertion gain / 9.26% THD; Open +15.93 dB / 1.80% THD. At .01 FS peak both modes are effectively linear in the model. These are isolated DSP results, not measured hardware. The previous 0.1.8 output resistor/coupling cap modification remains in both modes.
