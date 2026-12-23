@@ -1,4 +1,4 @@
-# TRIDENT 0.1.5 — Emerald listening prototype
+# TRIDENT 0.1.6 — Studio listening prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -33,3 +33,10 @@ Shared UHG 0.4.87 Modern preamp uses 510pF and 3nF in the first and second coupl
 
 ### 0.1.5 — Wider Emerald TMB
 Shared UHG 0.4.88 tone stack uses a 220pF treble cap and 50k linear mid pot in both modes; 68k slope and 22nF caps unchanged. At EQ 5 the 1kHz preamp fundamental rises 4.29dB. Local DSP tests passed; Windows/listening and CPU checks pending. Other lanes unchanged.
+
+
+### 0.1.6 — Studio front ends and console bus
+- Each lane has its own optional SD-1-inspired overdrive (ported from Guitar Overdrive), with original asymmetric silicon feedback clipping, Open mod (lower feedback corner and asymmetric two-silicon/LED clipping), Drive, Tone and independent post-pedal Level (-36 to +18 dB). The pedal runs before the preamp at the existing lane oversampling rate and is bypassed by default. No additional amp engines.
+- After cabinet filtering, alignment, panning and summing, an independently bypassable stereo console EQ offers broad low shelf (60/110/220 Hz), mid bell (360/700/1.6k/3.2k/4.8k Hz), 12 kHz shelf, and HP (off/50/80/120 Hz). Bands are adjustable ±12 dB. This is a console-inspired response approximation, not a component-level tapped-inductor circuit.
+- Separate output iron and drive (-12 to +24 dB) reuse the Saturator LO1166 stage at fixed character and healthy supply, with independent stereo state. Both bus sections default to off; the master output trim remains last. Amplifier circuits and cab mix controls are unchanged.
+- Local tests cover exact bypass, output level, measured distortion, stereo isolation, finite output, 48/96 kHz and both amp processing factors. Actual DAW CPU, listening, and Windows artifact validation remain pending.

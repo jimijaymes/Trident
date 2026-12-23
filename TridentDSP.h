@@ -1,5 +1,6 @@
 #pragma once
 #include "core/MixedRate.h"
+#include "StudioStages.h"
 
 namespace uhg::trident {
 enum class Input { Mono, Left, Right };
@@ -19,6 +20,7 @@ inline std::array<float,2> pan(float p,float db,bool stereo) {
 struct Settings {
  double gain=.65,bass=.5,mid=.5,treble=.5,master=.35,presence=.5,resonance=.5;
  bool enabled=true,solo=false,polarity=false,bypassCab=false,boost=false,emeraldBoutique=false;
+ PedalSettings pedal;
  Input input=Input::Mono;
  float level=-9.f,pan=0.f,hp=70.f,lp=10000.f,delayMs=0.f;
 };
@@ -40,18 +42,18 @@ inline Controls ampControls(int id,const Settings& s,bool iron=true) {
 // The split 1x and 2x handoffs with no unused buffered-job/worker storage.
 // Preserve the same UHG solvers, AA mode, FIR, and output DC filter.
 struct AmpLane {
- LightEngine pre,power;
+ LightEngine pre,power;SuperDrive pedal;
  processing::Resampler up,mid;
  int lane=0,factor=1; double dc=0,alpha=0;
  bool iron=true;
  struct AAScope {int previous=aaTrial;AAScope(){aaTrial=1;}~AAScope(){aaTrial=previous;}};
- void set(int id,const Settings& s){lane=id;pre.controls=power.controls=ampControls(id,s,iron);
+ void set(int id,const Settings& s){lane=id;pre.controls=power.controls=ampControls(id,s,iron);pedal.set(s.pedal);
   // The handoff engine never runs its power stage.
   pre.controls.transformerTrial=false;pre.controls.ironProfileOverride=0;
   pre.controls.ironParasitics=false;pre.controls.ironLeakageH=-1.;
  }
  void prepare(double rate,int id,const Settings& s,int preFactor=1,bool useIron=true){
-  iron=useIron;factor=preFactor==2?2:1;set(id,s);
+  iron=useIron;factor=preFactor==2?2:1;pedal.prepare(rate*factor);set(id,s);
   up=processing::Resampler{};mid=processing::Resampler{};
   pre.prepare(rate*factor);power.prepare(rate);dc=0;alpha=1-std::exp(-2*processing::pi*8/rate);
   AAScope aa;for(int i=0;i<int(rate*.025);++i)tickScoped(0.);
@@ -59,10 +61,10 @@ struct AmpLane {
  double tickScoped(double x){
   realtimeOptTrial=15u;stageOptTrial=7u;
   double v=0;
-  if(factor==1)v=pre.step(x,false,true);
+  if(factor==1)v=pre.step(pedal.tick(x),false,true);
   else{
    double u[2]{};int j=0;
-   up.up(x,[&](double a){u[j++]=pre.step(a,false,true);});
+   up.up(x,[&](double a){u[j++]=pre.step(pedal.tick(a),false,true);});
    mid.down(u[0],u[1],[&](double a){v=a;});
   }
   const double y=power.step(v,true);dc+=alpha*(y-dc);

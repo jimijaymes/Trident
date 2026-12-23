@@ -59,10 +59,12 @@ class Trident final:public AudioProcessor {
  AudioBuffer<float> dry,scratch;
  int capacity=0;
  using Raw=std::atomic<float>*;
- struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost,resonance,emeraldBoutique;};
+ struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost,resonance,emeraldBoutique,pedalOn,pedalOpen,pedalDrive,pedalTone,pedalLevel;};
  std::array<Parameters,count> params;
  Raw output=nullptr,inputTrim=nullptr;
  SmoothedValue<float> outputGain;
+ ConsoleBus console;
+ Raw eqOn,ironOn,lowGain,midGain,highGain,ironDrive,lowFreq,midFreq,consoleHP;
  static AP::ParameterLayout layout(){
   AP::ParameterLayout p;
   auto number=[&](String key,String name,float a,float b,float value,float interval=.001f,float skew=1.f){
@@ -82,6 +84,19 @@ class Trident final:public AudioProcessor {
    number(id(i,"LP"),name("LP"),1000,20000,10000,1,.4f);
    number(id(i,"Delay"),name("Delay"),0,20,0,.01f);
   }
+  for(int i=0;i<count;++i){
+   auto name=[&](const char* field){return String(names[i])+" "+field;};
+   for(auto k:{"Pedal on","Pedal open"})p.add(std::make_unique<AudioParameterBool>(ParameterID{id(i,k),1},name(k),false));
+   number(id(i,"Pedal drive"),name("Pedal drive"),0,1,.15f);
+   number(id(i,"Pedal tone"),name("Pedal tone"),0,1,.5f);
+   number(id(i,"Pedal level"),name("Pedal level"),-36,18,0,.1f);
+  }
+  for(auto k:{"Console EQ","Console iron"})p.add(std::make_unique<AudioParameterBool>(ParameterID{k,1},k,false));
+  for(auto k:{"Console low","Console mid","Console high"})number(k,k,-12,12,0,.1f);
+  number("Iron drive","Iron drive",-12,24,0,.1f);
+  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Low freq",1},"Low freq",StringArray{"60 Hz","110 Hz","220 Hz"},1));
+  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Mid freq",1},"Mid freq",StringArray{"360 Hz","700 Hz","1.6 kHz","3.2 kHz","4.8 kHz"},2));
+  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Console HP",1},"Console HP",StringArray{"HP off","50 Hz","80 Hz","120 Hz"},0));
   return p;
  }
  Settings get(int i) const {
@@ -89,6 +104,7 @@ class Trident final:public AudioProcessor {
   s.gain=*p.gain;s.bass=*p.bass;s.mid=*p.mid;s.treble=*p.treble;s.master=*p.master;s.presence=*p.presence;
   s.enabled=*p.enabled>.5f;s.solo=*p.solo>.5f;s.polarity=*p.polarity>.5f;s.bypassCab=*p.bypassCab>.5f;s.boost=p.boost&&p.boost->load()>.5f;s.resonance=p.resonance?p.resonance->load():.5;s.emeraldBoutique=p.emeraldBoutique&&p.emeraldBoutique->load()>.5f;
   s.input=static_cast<Input>(int(p.input->load()));s.level=*p.level;s.pan=*p.pan;s.hp=*p.hp;s.lp=*p.lp;s.delayMs=*p.delay;
+  s.pedal={*p.pedalOn>.5f,*p.pedalOpen>.5f,*p.pedalDrive,*p.pedalTone,*p.pedalLevel};
   return s;
  }
  void processChunk(AudioBuffer<float>& b,int offset,int n){
@@ -112,6 +128,8 @@ class Trident final:public AudioProcessor {
    if(!s.bypassCab)lane.ir.process(scratch,n);
    for(int j=0;j<n;++j){float v=lane.post.tick(w[j])*(s.polarity?-1.f:1.f);float unused=0;lane.mix.mix(v,left[j],right?right[j]:unused);}
   }
+  console.set({*eqOn>.5f,*ironOn>.5f,*lowGain,*midGain,*highGain,*ironDrive,int(lowFreq->load()),int(midFreq->load()),int(consoleHP->load())});
+  if(console.active.eq||console.active.iron)for(int j=0;j<n;++j){left[j]=float(console.tick(left[j],0));if(right)right[j]=float(console.tick(right[j],1));}
   outputGain.setTargetValue(Decibels::decibelsToGain(output->load()));
   for(int j=0;j<n;++j){float g=outputGain.getNextValue();left[j]*=g;if(right)right[j]*=g;}
  }
@@ -120,9 +138,11 @@ public:
  Trident():AudioProcessor(BusesProperties().withInput("Input",AudioChannelSet::stereo(),true).withOutput("Output",AudioChannelSet::stereo(),true)){
   for(int i=0;i<count;++i){
    auto r=[&](const char* k){return state.getRawParameterValue(id(i,k));};
-   params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr,i==2?r("Resonance"):nullptr,i==2?r("Boutique voice"):nullptr};
+   params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr,i==2?r("Resonance"):nullptr,i==2?r("Boutique voice"):nullptr,r("Pedal on"),r("Pedal open"),r("Pedal drive"),r("Pedal tone"),r("Pedal level")};
   }
   output=state.getRawParameterValue("output");inputTrim=state.getRawParameterValue("input");
+  auto r=[&](const char* k){return state.getRawParameterValue(k);};
+  eqOn=r("Console EQ");ironOn=r("Console iron");lowGain=r("Console low");midGain=r("Console mid");highGain=r("Console high");ironDrive=r("Iron drive");lowFreq=r("Low freq");midFreq=r("Mid freq");consoleHP=r("Console HP");
  }
  bool isBusesLayoutSupported(const BusesLayout& l) const override{
   auto valid=[](AudioChannelSet s){return s==AudioChannelSet::mono()||s==AudioChannelSet::stereo();};
@@ -131,7 +151,7 @@ public:
  void prepareToPlay(double rate,int n) override{
   capacity=std::max(1,n);dry.setSize(2,capacity);scratch.setSize(1,capacity);
   for(int i=0;i<count;++i){auto& lane=lanes[i];lane.engine.prepare(rate,i,get(i),preFactor);lane.post.prepare(rate);lane.mix.prepare(rate);lane.ir.prepare(rate,capacity);}
-  outputGain.reset(rate,.02);outputGain.setCurrentAndTargetValue(Decibels::decibelsToGain(output->load()));setLatencySamples(preFactor==2?64:0);
+  console.prepare(rate);outputGain.reset(rate,.02);outputGain.setCurrentAndTargetValue(Decibels::decibelsToGain(output->load()));setLatencySamples(preFactor==2?64:0);
  }
  void releaseResources() override{}
  void processBlock(AudioBuffer<float>& b,MidiBuffer&) override{
@@ -150,7 +170,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.5 2x":"TRIDENT 0.1.5";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.6 2x":"TRIDENT 0.1.6";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -160,10 +180,12 @@ public:
   using SA=AP::SliderAttachment;using BA=AP::ButtonAttachment;using CA=AP::ComboBoxAttachment;
   Trident& owner;
   struct Dial {Label label;Slider slider;std::unique_ptr<SA> attach;};
-  struct Strip {std::array<Dial,6> amps;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
-  std::array<Strip,count> strips;Dial input,output;std::unique_ptr<FileChooser> chooser;
+  struct Strip {std::array<Dial,6> amps;std::array<Dial,3> pedal;ToggleButton pedalOn{"OD"},pedalOpen{"Open mod"};std::unique_ptr<BA> pedalOnA,pedalOpenA;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
+  std::array<Strip,count> strips;Dial input,output;
+  ToggleButton consoleEQ{"EQ"},consoleIron{"Iron"};std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
+  ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;std::unique_ptr<FileChooser> chooser;
   Editor(Trident& p):AudioProcessorEditor(p),owner(p){
-   setSize(1050,749);
+   setSize(1050,958);
    setColour(Slider::textBoxTextColourId,Colour(0xffe3e2dc));
    setColour(Slider::textBoxBackgroundColourId,Colour(0xff161c20));
    setColour(Slider::textBoxOutlineColourId,Colour(0xff49525b));
@@ -179,6 +201,9 @@ public:
    const char* mixLabels[]={"HP Hz","LP Hz","Align ms","Pan","Level dB"};
    for(int i=0;i<count;++i){
     auto& s=strips[i];for(int k=0;k<6;++k)dial(s.amps[k],id(i,ampFields[k]),ampFields[k],colours[i]);
+    dial(s.pedal[0],id(i,"Pedal drive"),"Drive",colours[i]);dial(s.pedal[1],id(i,"Pedal tone"),"Tone",colours[i]);dial(s.pedal[2],id(i,"Pedal level"),"Level dB",colours[i]);
+    s.pedalOnA=std::make_unique<BA>(p.state,id(i,"Pedal on"),s.pedalOn);s.pedalOpenA=std::make_unique<BA>(p.state,id(i,"Pedal open"),s.pedalOpen);
+    addAndMakeVisible(s.pedalOn);addAndMakeVisible(s.pedalOpen);
     for(int k=0;k<5;++k)dial(s.mix[k],id(i,mixFields[k]),mixLabels[k],colours[i],k==4);
     s.onA=std::make_unique<BA>(p.state,id(i,"On"),s.on);s.soloA=std::make_unique<BA>(p.state,id(i,"Solo"),s.solo);s.invertA=std::make_unique<BA>(p.state,id(i,"Invert"),s.invert);s.bypassA=std::make_unique<BA>(p.state,id(i,"Cab bypass"),s.cabBypass);
     for(auto* item:{&s.on,&s.solo,&s.invert,&s.cabBypass})addAndMakeVisible(*item);
@@ -192,6 +217,11 @@ public:
      chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[safe,i](const FileChooser& fc){if(safe){auto f=fc.getResult();if(f.existsAsFile()&&!safe->owner.loadIR(i,f))AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"IR not loaded","Choose a readable audio impulse of at most 262144 samples.");}});
     };
    }
+   eqA=std::make_unique<BA>(p.state,"Console EQ",consoleEQ);ironA=std::make_unique<BA>(p.state,"Console iron",consoleIron);addAndMakeVisible(consoleEQ);addAndMakeVisible(consoleIron);
+   auto select=[&](ComboBox& b,std::unique_ptr<CA>& a,const char* key,StringArray options){b.addItemList(options,1);a=std::make_unique<CA>(p.state,key,b);addAndMakeVisible(b);};
+   select(lowSelect,lowA,"Low freq",{"60 Hz","110 Hz","220 Hz"});select(midSelect,midA,"Mid freq",{"360 Hz","700 Hz","1.6 kHz","3.2 kHz","4.8 kHz"});select(hpSelect,hpA,"Console HP",{"HP off","50 Hz","80 Hz","120 Hz"});
+   auto brass=Colour(0xffd3b388);
+   dial(consoleDials[0],"Console low","Low dB",brass);dial(consoleDials[1],"Console mid","Mid dB",brass);dial(consoleDials[2],"Console high","12 kHz dB",brass);dial(consoleDials[3],"Iron drive","Drive dB",brass);
    startTimerHz(4);timerCallback();
   }
   void timerCallback()override{for(int i=0;i<count;++i){auto n=owner.irName(i);strips[i].file.setText(n.isEmpty()?"No IR — amp only":n,dontSendNotification);}}
@@ -199,14 +229,20 @@ public:
    g.fillAll(Colour(0xff11161a));g.setColour(Colour(0xffe5dfd2));g.setFont(FontOptions(30.f,Font::bold));g.drawText("TRIDENT",24,10,230,44,Justification::centredLeft);
    g.setFont(FontOptions(13.f));g.setColour(Colour(0xffa7b2b5));g.drawText(preFactor==2?"PARALLEL AMP MIXER / LIGHT / 2X PRE":"PARALLEL AMP MIXER / LIGHT / 1X",25,52,330,20,Justification::centredLeft);
    for(int i=0;i<count;++i){
-    int x=18+i*340;auto r=Rectangle<float>(float(x),90,334,640);
+    int x=18+i*340;auto r=Rectangle<float>(float(x),90,334,740);
     g.setColour(Colour(0xff20282d));g.fillRoundedRectangle(r,8);g.setColour(colours[i].withAlpha(.5f));g.drawRoundedRectangle(r,8,1);
     g.setColour(colours[i]);g.fillRoundedRectangle(Rectangle<float>(float(x+10),100,314,5),2);
     g.setFont(FontOptions(17.f,Font::bold));g.drawText(names[i],x+10,112,314,25,Justification::centred);
     g.setFont(FontOptions(13.f));g.setColour(Colour(0xffaab5b8));g.drawText(voices[i],x+10,138,314,20,Justification::centred);
-    g.setColour(Colour(0xff141b20));g.fillRoundedRectangle(Rectangle<float>(float(x+10),429,314,290),6);
-    g.setColour(colours[i]);g.setFont(FontOptions(12.f,Font::bold));g.drawText("CABINET / BLEND",x+22,437,200,19,Justification::centredLeft);
+    g.setColour(Colour(0xff28352c));g.fillRoundedRectangle(Rectangle<float>(float(x+10),190,314,94),6);
+    g.setColour(Colour(0xffa7cc9d));g.setFont(FontOptions(12.f,Font::bold));g.drawText("OVERDRIVE",x+20,194,108,18,Justification::centredLeft);
+    g.setColour(Colour(0xff141b20));g.fillRoundedRectangle(Rectangle<float>(float(x+10),529,314,290),6);
+    g.setColour(colours[i]);g.setFont(FontOptions(12.f,Font::bold));g.drawText("CABINET / BLEND",x+22,537,200,19,Justification::centredLeft);
    }
+   g.setColour(Colour(0xff302a25));g.fillRoundedRectangle(18,838,1014,112,8);
+   g.setColour(Colour(0xffd3b388));g.setFont(FontOptions(15.f,Font::bold));g.drawText("CONSOLE BUS",30,847,145,25,Justification::centredLeft);
+   g.setFont(FontOptions(12.f));g.drawText("High-pass",556,874,100,18,Justification::centred);
+   g.drawText("Output iron",704,847,150,22,Justification::centred);
   }
   void resized()override{
    auto place=[](Dial& d,Rectangle<int> r){d.label.setBounds(r.removeFromTop(20));d.slider.setBounds(r);};
@@ -215,12 +251,17 @@ public:
     auto& s=strips[i];int x=18+i*340;
     s.on.setBounds(x+15,162,62,24);s.solo.setBounds(x+81,162,64,24);s.input.setBounds(x+152,160,165,28);
     if(i==1){s.input.setBounds(x+212,160,105,28);s.boost.setBounds(x+143,162,68,24);}
-    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,190+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,344,100,76});s.emeraldMode.setBounds(x+133,369,136,27);}
-    s.load.setBounds(x+22,461,78,28);s.file.setBounds(x+108,461,200,28);
-    s.cabBypass.setBounds(x+22,493,112,24);s.invert.setBounds(x+142,493,55,24);
-    for(int k=0;k<4;++k)place(s.mix[k],{x+21+(k%2)*99,527+(k/2)*89,96,86});
-    place(s.mix[4],{x+229,527,81,176});
+    s.pedalOn.setBounds(x+151,191,62,22);s.pedalOpen.setBounds(x+218,191,100,22);
+    for(int k=0;k<3;++k)place(s.pedal[k],{x+14+k*102,213,100,68});
+    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,290+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,444,100,76});s.emeraldMode.setBounds(x+133,469,136,27);}
+    s.load.setBounds(x+22,561,78,28);s.file.setBounds(x+108,561,200,28);
+    s.cabBypass.setBounds(x+22,593,112,24);s.invert.setBounds(x+142,593,55,24);
+    for(int k=0;k<4;++k)place(s.mix[k],{x+21+(k%2)*99,627+(k/2)*89,96,86});
+    place(s.mix[4],{x+229,627,81,176});
    }
+   consoleEQ.setBounds(32,875,105,24);consoleIron.setBounds(704,875,80,24);
+   lowSelect.setBounds(180,846,105,26);midSelect.setBounds(303,846,105,26);hpSelect.setBounds(556,895,100,26);
+   place(consoleDials[0],{180,874,105,72});place(consoleDials[1],{303,874,105,72});place(consoleDials[2],{426,874,105,72});place(consoleDials[3],{860,849,120,94});
   }
  };
  AudioProcessorEditor* createEditor()override{return new Editor(*this);}

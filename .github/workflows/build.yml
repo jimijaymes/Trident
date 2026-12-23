@@ -22,11 +22,11 @@ jobs:
         run: cmake -S . -B "${{ runner.temp }}/trident-build" -G "Visual Studio 17 2022" -A x64 "-DTRIDENT_PREAMP_2X=${{ matrix.twice }}"
       - name: Build and test
         run: |
-          cmake --build "${{ runner.temp }}/trident-build" --config Release --target Trident_VST3 trident_dsp_test --parallel 4
+          cmake --build "${{ runner.temp }}/trident-build" --config Release --target Trident_VST3 trident_dsp_test trident_studio --parallel 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --test-dir "${{ runner.temp }}/trident-build" -C Release --output-on-failure
       - uses: actions/upload-artifact@v4
         with:
-          name: TRIDENT-0.1.5-${{ matrix.quality }}-Windows-x64-VST3
+          name: TRIDENT-0.1.6-${{ matrix.quality }}-Windows-x64-VST3
           path: ${{ runner.temp }}/trident-build/Trident_artefacts/Release/VST3/
           if-no-files-found: error
