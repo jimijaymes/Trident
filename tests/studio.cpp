@@ -80,6 +80,9 @@ int main(){try{
    }
    check(live.modeFade==0.&&live.blackDrive.mode==mode,"mode transition");
    check(live.blackDrive.feedback.lastFat==(mode==BlackMode::FatLED12?1.:0.),"Fat leg");
+   auto clean=black;clean.drive=clean.tone=0.;
+   const double ratio=pedalMeasure(clean,.05,1000,rate).rms*std::sqrt(2.)/.05;
+   check(std::abs(20.*std::log10(ratio))<.15,"Black open filter near unity at zero Drive");
    const auto m=pedalMeasure(black,.05,1000,rate);
    std::cout<<rate<<" Black "<<int(mode)<<" gain "<<20*std::log10(m.rms*std::sqrt(2.)/.05)<<" dB THD "<<100*m.thd<<"% "<<m.ns<<" ns/sample\n";
   }

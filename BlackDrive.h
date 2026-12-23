@@ -41,7 +41,7 @@ struct BlackDrive {
   y=std::copysign(y,excitation);
   feedback.couplingCap+=zc*(excitation-y)/rs;
   filtered=filterPole*filtered+(1.-filterPole)*y*load;
-  return filtered*.60; // same fixed RAT output calibration as Collection 0.2.2
+  return filtered;
  }
 };
 }

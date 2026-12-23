@@ -1,4 +1,4 @@
-# TRIDENT 0.1.11 — Feedback-corrected pedal prototype
+# TRIDENT 0.1.12 — Feedback-corrected pedal prototype
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -70,3 +70,7 @@ Each lane stores its own Black Drive mode. Yellow Drive retains its Open setting
 - Fat LED 12V uses a red LED pair, +5.5/-5.2 V swing, and the full collection Fat setting (14.1uF instead of 4.7uF on the 560 ohm leg).
 
 Both boost modes use a 10k equivalent Drive pot to spread low-gain settings over more knob travel. Filter, Level and fixed output calibration are unchanged. There is no automatic level compensation. Zero Drive still has insertion loss. At 48 kHz, 1 kHz sine, .05 FS peak, .13 Drive, .5 Filter and full Level, the three modes measured +2.90, +3.41 and +3.39 dB respectively. At .30 Drive the gains were +3.01, +8.41 and +9.03 dB. These are isolated DSP measurements. The boost depends on input level and frequency.
+
+## 0.1.12 — Black Drive output
+
+Removed the inherited 0.60 output multiplier from all Black modes (+4.44 dB at nonzero output). Filter loading and the Level pot remain. With Filter open, Drive zero and Level full, a 1 kHz sine at 0.05 FS peak measures +0.03 dB in each mode at 48 kHz. The supply changes the op-amp swing limits. Downstream diodes can still clip before those limits are reached.
