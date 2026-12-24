@@ -77,8 +77,14 @@ class Trident final:public AudioProcessor {
  std::array<Lane,count> lanes;
  AudioBuffer<float> dry,scratch;
 #ifdef TRIDENT_UNIFORM_FACTOR
- std::array<UniformAmp,count> uniform;
- SharedInput sharedInput;
+ #ifdef TRIDENT_SELECTABLE_OS
+ std::array<UniformBank,6> banks;
+ int activeBank=0,fadeRemaining=0;float lastOut[2]{},fadeFrom[2]{};
+ std::atomic<float>* osFactorParam=nullptr;std::atomic<float>* osFilterParam=nullptr;
+ int requestedBank()const{return uniformBankIndex(1+int(osFactorParam->load()),osFilterParam->load()>.5f);}
+ #else
+ UniformBank fixedBank;
+ #endif
  LaneWorkers laneWorkers;
  std::array<AudioBuffer<float>,count> laneScratch;
  std::atomic<float>* parallelOn=nullptr;
@@ -127,6 +133,10 @@ class Trident final:public AudioProcessor {
   for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Black mode"),1},String(names[i])+" Black Drive mode",StringArray{"Stock 9V","Open 12V","Fat Blue 12V"},0));
 #ifdef TRIDENT_UNIFORM_FACTOR
   p.add(std::make_unique<AudioParameterBool>(ParameterID{"Parallel amps",1},"Parallel amps",false));
+ #ifdef TRIDENT_SELECTABLE_OS
+  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Oversampling",1},"Oversampling",StringArray{"1x","2x","3x","4x"},1));
+  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"OS filter",1},"OS filter",StringArray{"Short FIR","HIIR"},0));
+ #endif
 #endif
   return p;
  }
@@ -148,6 +158,12 @@ class Trident final:public AudioProcessor {
   auto* left=b.getWritePointer(0,offset);
   auto* right=stereoOut?b.getWritePointer(1,offset):nullptr;
 #ifdef TRIDENT_UNIFORM_FACTOR
+ #ifdef TRIDENT_SELECTABLE_OS
+  auto& bank=banks[activeBank];
+ #else
+  auto& bank=fixedBank;
+ #endif
+  auto& sharedInput=bank.input;auto& uniform=bank.amps;
   sharedInput.process(dry.getReadPointer(0),dry.getReadPointer(stereoIn?1:0),n,stereoIn);
   std::array<UniformAmp*,count> jobs{};
   std::array<const double*,count> source{};
@@ -191,6 +207,9 @@ public:
   }
 #ifdef TRIDENT_UNIFORM_FACTOR
   parallelOn=state.getRawParameterValue("Parallel amps");
+ #ifdef TRIDENT_SELECTABLE_OS
+  osFactorParam=state.getRawParameterValue("Oversampling");osFilterParam=state.getRawParameterValue("OS filter");
+ #endif
 #endif
   output=state.getRawParameterValue("output");inputTrim=state.getRawParameterValue("input");
   auto r=[&](const char* k){return state.getRawParameterValue(k);};
@@ -203,15 +222,25 @@ public:
  void prepareToPlay(double rate,int n) override{
   capacity=std::max(1,n);dry.setSize(2,capacity);scratch.setSize(1,capacity);
 #ifdef TRIDENT_UNIFORM_FACTOR
-  laneWorkers.stop();sharedInput.prepare(capacity,uniformFactor,uniformFilter);
-  for(int i=0;i<count;++i){auto& lane=lanes[i];uniform[i].prepare(rate,i,get(i),uniformFactor,uniformFilter);laneScratch[i].setSize(1,capacity);lane.post.prepare(rate);lane.mix.prepare(rate);lane.ir.prepare(rate,capacity);}
+  laneWorkers.stop();std::array<Settings,count> startSettings;for(int i=0;i<count;++i)startSettings[i]=get(i);
+ #ifdef TRIDENT_SELECTABLE_OS
+  for(int i=0;i<6;++i)banks[i].prepare(rate,capacity,startSettings,uniformBankFactor(i),uniformBankFilter(i));
+  activeBank=requestedBank();fadeRemaining=0;lastOut[0]=lastOut[1]=0;
+ #else
+  fixedBank.prepare(rate,capacity,startSettings,uniformFactor,uniformFilter);
+ #endif
+  for(int i=0;i<count;++i){auto& lane=lanes[i];laneScratch[i].setSize(1,capacity);lane.post.prepare(rate);lane.mix.prepare(rate);lane.ir.prepare(rate,capacity);}
   laneWorkers.start();
 #else
   for(int i=0;i<count;++i){auto& lane=lanes[i];lane.engine.prepare(rate,i,get(i),preFactor);lane.post.prepare(rate);lane.mix.prepare(rate);lane.ir.prepare(rate,capacity);}
 #endif
   console.prepare(rate);outputGain.reset(rate,.02);outputGain.setCurrentAndTargetValue(Decibels::decibelsToGain(output->load()));
 #ifdef TRIDENT_UNIFORM_FACTOR
+ #ifdef TRIDENT_SELECTABLE_OS
+  setLatencySamples(uhg::processing::rateLatency(banks[activeBank].factor,banks[activeBank].filter));
+ #else
   setLatencySamples(uhg::processing::rateLatency(uniformFactor,uniformFilter));
+ #endif
 #else
   setLatencySamples(preFactor==2?64:0);
 #endif
@@ -223,7 +252,15 @@ public:
  }
  void processBlock(AudioBuffer<float>& b,MidiBuffer&) override{
   ScopedNoDenormals no;if(capacity<=0||getTotalNumOutputChannels()==0){b.clear();return;}
+ #ifdef TRIDENT_SELECTABLE_OS
+  const int next=requestedBank();if(next!=activeBank){activeBank=next;fadeRemaining=64;fadeFrom[0]=lastOut[0];fadeFrom[1]=lastOut[1];setLatencySamples(uhg::processing::rateLatency(banks[next].factor,banks[next].filter));}
+ #endif
   for(int offset=0;offset<b.getNumSamples();offset+=capacity)processChunk(b,offset,std::min(capacity,b.getNumSamples()-offset));
+ #ifdef TRIDENT_SELECTABLE_OS
+  // Smooth the immediate discontinuity; use between takes, not as live modulation.
+  for(int j=0;j<b.getNumSamples();++j){float t=fadeRemaining?float(64-fadeRemaining)/64.f:1.f;
+   for(int c=0;c<std::min(2,b.getNumChannels());++c){float y=b.getSample(c,j);if(fadeRemaining)y=fadeFrom[c]*(1-t)+y*t;b.setSample(c,j,y);lastOut[c]=y;}if(fadeRemaining)--fadeRemaining;}
+ #endif
  }
  bool loadIR(int i,const File& f){MemoryBlock data;return f.getSize()<=32*1024*1024&&f.loadFileAsData(data)&&lanes[i].ir.queue(data,f.getFileName());}
  String irName(int i){auto& ir=lanes[i].ir;const SpinLock::ScopedLockType guard(ir.pendingLock);return ir.name;}
@@ -239,7 +276,11 @@ public:
  }
  const String getName() const override{
 #ifdef TRIDENT_UNIFORM_FACTOR
+ #ifdef TRIDENT_SELECTABLE_OS
+  return "TRIDENT 0.1.16 Uniform";
+ #else
   return "TRIDENT 0.1.15 Uniform "+String(uniformFactor)+"x "+uniformLabel;
+ #endif
 #else
   return preFactor==2?"TRIDENT 0.1.14 2x":"TRIDENT 0.1.14";
 #endif
@@ -277,6 +318,9 @@ public:
 #ifdef TRIDENT_UNIFORM_FACTOR
   TextButton parallelSwitch{"MULTICORE"};
   std::unique_ptr<BA> parallelA;
+ #ifdef TRIDENT_SELECTABLE_OS
+  ComboBox osFactorSelect,osFilterSelect;std::unique_ptr<CA> osFA,osTA;
+ #endif
 #endif
   std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
   ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;
@@ -289,6 +333,13 @@ public:
    };
 #ifdef TRIDENT_UNIFORM_FACTOR
    toggle(parallelSwitch,Colour(0xff6dd6b1));parallelA=std::make_unique<BA>(p.state,"Parallel amps",parallelSwitch);
+ #ifdef TRIDENT_SELECTABLE_OS
+   for(int i=1;i<=4;++i)osFactorSelect.addItem(String(i)+"x",i);
+   osFilterSelect.addItem("Short FIR",1);osFilterSelect.addItem("HIIR",2);
+   osFactorSelect.setName("Oversampling");osFilterSelect.setName("Oversampling filter");osFilterSelect.setTooltip("HIIR at 2x/4x; 3x uses thirdband FIR");
+   face.addAndMakeVisible(osFactorSelect);face.addAndMakeVisible(osFilterSelect);
+   osFA=std::make_unique<CA>(p.state,"Oversampling",osFactorSelect);osTA=std::make_unique<CA>(p.state,"OS filter",osFilterSelect);
+ #endif
 #endif
    auto dial=[&](Dial& d,String key,String label,Colour colour,bool fader=false){
     d.slider.setName(p.state.getParameter(key)->getName(100));d.label.setFont(FontOptions(14.f,Font::bold));d.label.setText(label.toUpperCase(),dontSendNotification);d.label.setJustificationType(Justification::centred);d.label.setColour(Label::textColourId,Colour(0xffe3e2dc));
@@ -367,6 +418,10 @@ public:
    face.repaint(18+484*i,158,476,165);
   }
   void timerCallback()override{
+ #ifdef TRIDENT_SELECTABLE_OS
+   const bool useFilter=osFactorSelect.getSelectedId()==2||osFactorSelect.getSelectedId()==4;
+   osFilterSelect.setEnabled(useFilter);face.repaint(286,42,216,43);
+ #endif
    for(int i=0;i<count;++i){
     auto& s=strips[i];
     if(s.blackMode.isVisible()!=(s.pedalType.getSelectedId()==2))refreshPedal(i);
@@ -392,7 +447,11 @@ public:
    label("TRIDENT",92,11,183,64,39,paper);
    label("PARALLEL AMP MIXER",287,21,215,25,16,paper);
    #ifdef TRIDENT_UNIFORM_FACTOR
+    #ifdef TRIDENT_SELECTABLE_OS
+   if(osFactorSelect.getSelectedId()==3)label("3x uses FIR",287,69,215,15,11,Colour(0xffafb4b6));
+ #else
    label("LIGHT / "+String(uniformFactor)+"x "+uniformLabel,287,45,215,22,14,Colour(0xffafb4b6));
+ #endif
 #else
    label(preFactor==2?"LIGHT  /  2× PREAMP":"LIGHT  /  1× PREAMP",287,45,215,22,14,Colour(0xffafb4b6));
 #endif
@@ -440,7 +499,10 @@ public:
     d.label.setBounds(cx-labelWidth/2,cy+size/2,labelWidth,16);
    };
 #ifdef TRIDENT_UNIFORM_FACTOR
-   parallelSwitch.setBounds(969,29,145,30);
+   parallelSwitch.setBounds(969,57,145,25);
+ #ifdef TRIDENT_SELECTABLE_OS
+   osFactorSelect.setBounds(287,43,74,25);osFilterSelect.setBounds(366,43,136,25);
+ #endif
 #endif
    input.slider.setBounds(1129,7,74,74);input.label.setBounds(1205,32,88,24);
    output.slider.setBounds(1294,7,74,74);output.label.setBounds(1370,32,96,24);
