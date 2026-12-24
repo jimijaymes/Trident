@@ -1,4 +1,4 @@
-# TRIDENT 0.1.18 — Parallel amp mixer
+# TRIDENT 0.1.19 — Parallel amp mixer
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -9,7 +9,7 @@ Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This i
 - Each amplifier uses the nonlinear output iron, winding copper loss, leakage and lumped parasitics from UHG's Power-edition modelling. The previous supply/bias model is retained intentionally for this first listening build; there is no newly enabled rectified supply/choke modelling.
 
 ## Circuit detail
-Emerald uses the same corrected Trial 6 preamp and loaded master as UHG 0.4.85, linked to Diamond Modern 50W. The dedicated feedback network in 0.1.18 switches 80k (Tight, default) or 200k (Loose), fixed 330nF presence and 4.7nF resonance capacitors selected from the middle options of UHG's Modern cap switches. These are deliberate component choices, not a digital EQ. The Diamond Modern power profile uses the larger-core iron. Legacy supply policy remains as in TRIDENT 0.1.0. Modern is the default, Classic is selectable; both share one preamp and power engine. The other two lanes are unchanged.
+Emerald uses the same corrected Trial 6 preamp and loaded master as UHG 0.4.85, linked to Diamond Modern 50W. The dedicated feedback network in 0.1.19 switches 80k (Tight, default) or 330k (Loose), fixed 330nF presence and 4.7nF resonance capacitors selected from the middle options of UHG's Modern cap switches. These are deliberate component choices, not a digital EQ. The Diamond Modern power profile uses the larger-core iron. Legacy supply policy remains as in TRIDENT 0.1.0. Modern is the default, Classic is selectable; both share one preamp and power engine. The other two lanes are unchanged.
 
 ## Building
 Windows x64 VST3 artifacts are uploaded by the GitHub Actions build for Light 1x and 2x. To build locally:
