@@ -277,7 +277,7 @@ public:
  const String getName() const override{
 #ifdef TRIDENT_UNIFORM_FACTOR
  #ifdef TRIDENT_SELECTABLE_OS
-  return "TRIDENT 0.1.18";
+  return "TRIDENT 0.1.19";
  #else
   return "TRIDENT 0.1.15 Uniform "+String(uniformFactor)+"x "+uniformLabel;
  #endif
@@ -381,7 +381,7 @@ public:
      dial(s.resonance,id(i,"Resonance"),"Resonance",colours[i]);
      s.emeraldMode.bind(p.state,id(i,"Boutique voice"),{"MODERN","CLASSIC"},colours[i]);face.addAndMakeVisible(s.emeraldMode);
      s.emeraldFeedback.bind(p.state,id(i,"Feedback"),{"TIGHT","LOOSE"},colours[i]);face.addAndMakeVisible(s.emeraldFeedback);
-     s.emeraldFeedback.buttons[0].setTooltip("80 kΩ feedback resistor");s.emeraldFeedback.buttons[1].setTooltip("200 kΩ feedback resistor");
+     s.emeraldFeedback.buttons[0].setTooltip("80 kΩ feedback resistor");s.emeraldFeedback.buttons[1].setTooltip("330 kΩ feedback resistor");
     }
     if(i==1){s.boost.bind(p.state,id(i,"Boost"),{"BOOST OFF","BOOST ON"},colours[i]);face.addAndMakeVisible(s.boost);}
     s.input.addItemList(StringArray{"Mono sum","Left input","Right input"},1);s.inputA=std::make_unique<CA>(p.state,id(i,"Input"),s.input);face.addAndMakeVisible(s.input);
