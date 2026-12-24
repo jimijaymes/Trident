@@ -34,3 +34,11 @@ if(TRIDENT_BUILD_PLUGIN)
  endif()
  target_link_libraries(Trident PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
 endif()
+
+# Diagnostic-only executable, uses exactly the production editor implementation.
+if(TRIDENT_BUILD_PLUGIN)
+ add_executable(trident_ui_snapshot tests/ui_snapshot.cpp)
+ target_compile_features(trident_ui_snapshot PRIVATE cxx_std_17)
+ target_compile_definitions(trident_ui_snapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+ target_link_libraries(trident_ui_snapshot PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
+endif()
