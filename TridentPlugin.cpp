@@ -2,6 +2,9 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include "TridentDSP.h"
+#ifdef TRIDENT_UNIFORM_FACTOR
+#include "UniformRack.h"
+#endif
 
 namespace {
 using namespace juce;
@@ -12,6 +15,16 @@ constexpr int count=3;
 constexpr int preFactor=2;
 #else
 constexpr int preFactor=1;
+#endif
+#ifdef TRIDENT_UNIFORM_FACTOR
+constexpr int uniformFactor=TRIDENT_UNIFORM_FACTOR;
+#ifdef TRIDENT_UNIFORM_IIR
+constexpr auto uniformFilter=uhg::processing::RateFilter::Allpass;
+constexpr const char* uniformLabel="IIR";
+#else
+constexpr auto uniformFilter=uhg::processing::RateFilter::ShortFIR;
+constexpr const char* uniformLabel="FIR";
+#endif
 #endif
 const char* names[count]={"AMERICAN DIAMOND","VELOCIRAPTOR","EMERALD"};
 
@@ -55,9 +68,21 @@ class Trident final:public AudioProcessor {
    convolution.process(dsp::ProcessContextReplacing<float>(block));
   }
  };
- struct Lane {AmpLane engine;Post post;MixRamp mix;IR ir;};
+ struct Lane {
+#ifndef TRIDENT_UNIFORM_FACTOR
+  AmpLane engine;
+#endif
+  Post post;MixRamp mix;IR ir;
+ };
  std::array<Lane,count> lanes;
  AudioBuffer<float> dry,scratch;
+#ifdef TRIDENT_UNIFORM_FACTOR
+ std::array<UniformAmp,count> uniform;
+ SharedInput sharedInput;
+ LaneWorkers laneWorkers;
+ std::array<AudioBuffer<float>,count> laneScratch;
+ std::atomic<float>* parallelOn=nullptr;
+#endif
  int capacity=0;
  using Raw=std::atomic<float>*;
  struct Parameters {Raw gain,bass,mid,treble,master,presence,enabled,solo,polarity,bypassCab,input,level,pan,hp,lp,delay,boost,resonance,emeraldBoutique,pedalOn,pedalOpen,pedalDrive,pedalTone,pedalLevel,pedalType,blackMode;};
@@ -100,6 +125,9 @@ class Trident final:public AudioProcessor {
   p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Console HP",1},"Console HP",StringArray{"HP off","50 Hz","80 Hz","120 Hz"},0));
   for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Pedal type"),1},String(names[i])+" Pedal type",StringArray{"Yellow Drive","Black Drive"},0));
   for(int i=0;i<count;++i)p.add(std::make_unique<AudioParameterChoice>(ParameterID{id(i,"Black mode"),1},String(names[i])+" Black Drive mode",StringArray{"Stock 9V","Open 12V","Fat Blue 12V"},0));
+#ifdef TRIDENT_UNIFORM_FACTOR
+  p.add(std::make_unique<AudioParameterBool>(ParameterID{"Parallel amps",1},"Parallel amps",false));
+#endif
   return p;
  }
  Settings get(int i) const {
@@ -119,6 +147,23 @@ class Trident final:public AudioProcessor {
   for(int i=0;i<count;++i){settings[i]=get(i);solo|=settings[i].enabled&&settings[i].solo;}
   auto* left=b.getWritePointer(0,offset);
   auto* right=stereoOut?b.getWritePointer(1,offset):nullptr;
+#ifdef TRIDENT_UNIFORM_FACTOR
+  sharedInput.process(dry.getReadPointer(0),dry.getReadPointer(stereoIn?1:0),n,stereoIn);
+  std::array<UniformAmp*,count> jobs{};
+  std::array<const double*,count> source{};
+  std::array<float*,count> dest{};
+  for(int i=0;i<count;i++){
+   auto& lane=lanes[i];const auto& s=settings[i];
+   lane.ir.accept();lane.mix.set(s.enabled&&(!solo||s.solo)?pan(s.pan,s.level,stereoOut):std::array<float,2>{});
+   if(!lane.mix.audible())continue;
+   uniform[i].set(i,s);lane.post.set(s);jobs[i]=&uniform[i];source[i]=sharedInput.get(s.input,stereoIn);dest[i]=laneScratch[i].getWritePointer(0);
+  }
+  laneWorkers.run(jobs,source,dest,n,parallelOn->load()>.5f&&!isNonRealtime());
+  for(int i=0;i<count;i++){if(!jobs[i])continue;auto& lane=lanes[i];const auto& s=settings[i];auto& buf=laneScratch[i];auto* w=buf.getWritePointer(0);
+   if(!s.bypassCab)lane.ir.process(buf,n);
+   for(int j=0;j<n;j++){float v=lane.post.tick(w[j])*(s.polarity?-1.f:1.f);float unused=0;lane.mix.mix(v,left[j],right?right[j]:unused);}
+  }
+#else
   for(int i=0;i<count;++i){
    auto& lane=lanes[i];const auto& s=settings[i];
    lane.ir.accept();
@@ -131,6 +176,7 @@ class Trident final:public AudioProcessor {
    if(!s.bypassCab)lane.ir.process(scratch,n);
    for(int j=0;j<n;++j){float v=lane.post.tick(w[j])*(s.polarity?-1.f:1.f);float unused=0;lane.mix.mix(v,left[j],right?right[j]:unused);}
   }
+#endif
   console.set({*eqOn>.5f,*ironOn>.5f,*lowGain,*midGain,*highGain,*ironDrive,int(lowFreq->load()),int(midFreq->load()),int(consoleHP->load())});
   if(console.active.eq||console.active.iron)for(int j=0;j<n;++j){left[j]=float(console.tick(left[j],0));if(right)right[j]=float(console.tick(right[j],1));}
   outputGain.setTargetValue(Decibels::decibelsToGain(output->load()));
@@ -143,6 +189,9 @@ public:
    auto r=[&](const char* k){return state.getRawParameterValue(id(i,k));};
    params[i]={r("Gain"),r("Bass"),r("Mid"),r("Treble"),r("Master"),r("Presence"),r("On"),r("Solo"),r("Invert"),r("Cab bypass"),r("Input"),r("Level"),r("Pan"),r("HP"),r("LP"),r("Delay"),i==1?r("Boost"):nullptr,i==2?r("Resonance"):nullptr,i==2?r("Boutique voice"):nullptr,r("Pedal on"),r("Pedal open"),r("Pedal drive"),r("Pedal tone"),r("Pedal level"),r("Pedal type"),r("Black mode")};
   }
+#ifdef TRIDENT_UNIFORM_FACTOR
+  parallelOn=state.getRawParameterValue("Parallel amps");
+#endif
   output=state.getRawParameterValue("output");inputTrim=state.getRawParameterValue("input");
   auto r=[&](const char* k){return state.getRawParameterValue(k);};
   eqOn=r("Console EQ");ironOn=r("Console iron");lowGain=r("Console low");midGain=r("Console mid");highGain=r("Console high");ironDrive=r("Iron drive");lowFreq=r("Low freq");midFreq=r("Mid freq");consoleHP=r("Console HP");
@@ -153,10 +202,25 @@ public:
  }
  void prepareToPlay(double rate,int n) override{
   capacity=std::max(1,n);dry.setSize(2,capacity);scratch.setSize(1,capacity);
+#ifdef TRIDENT_UNIFORM_FACTOR
+  laneWorkers.stop();sharedInput.prepare(capacity,uniformFactor,uniformFilter);
+  for(int i=0;i<count;++i){auto& lane=lanes[i];uniform[i].prepare(rate,i,get(i),uniformFactor,uniformFilter);laneScratch[i].setSize(1,capacity);lane.post.prepare(rate);lane.mix.prepare(rate);lane.ir.prepare(rate,capacity);}
+  laneWorkers.start();
+#else
   for(int i=0;i<count;++i){auto& lane=lanes[i];lane.engine.prepare(rate,i,get(i),preFactor);lane.post.prepare(rate);lane.mix.prepare(rate);lane.ir.prepare(rate,capacity);}
-  console.prepare(rate);outputGain.reset(rate,.02);outputGain.setCurrentAndTargetValue(Decibels::decibelsToGain(output->load()));setLatencySamples(preFactor==2?64:0);
+#endif
+  console.prepare(rate);outputGain.reset(rate,.02);outputGain.setCurrentAndTargetValue(Decibels::decibelsToGain(output->load()));
+#ifdef TRIDENT_UNIFORM_FACTOR
+  setLatencySamples(uhg::processing::rateLatency(uniformFactor,uniformFilter));
+#else
+  setLatencySamples(preFactor==2?64:0);
+#endif
  }
- void releaseResources() override{}
+ void releaseResources() override{
+#ifdef TRIDENT_UNIFORM_FACTOR
+  laneWorkers.stop();
+#endif
+ }
  void processBlock(AudioBuffer<float>& b,MidiBuffer&) override{
   ScopedNoDenormals no;if(capacity<=0||getTotalNumOutputChannels()==0){b.clear();return;}
   for(int offset=0;offset<b.getNumSamples();offset+=capacity)processChunk(b,offset,std::min(capacity,b.getNumSamples()-offset));
@@ -173,7 +237,13 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.14 2x":"TRIDENT 0.1.14";}
+ const String getName() const override{
+#ifdef TRIDENT_UNIFORM_FACTOR
+  return "TRIDENT 0.1.15 Uniform "+String(uniformFactor)+"x "+uniformLabel;
+#else
+  return preFactor==2?"TRIDENT 0.1.14 2x":"TRIDENT 0.1.14";
+#endif
+ }
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -204,6 +274,10 @@ public:
   };
   std::array<Strip,count> strips;Dial input,output;
   TextButton consoleEQ{"EQ"},consoleIron{"IRON"};
+#ifdef TRIDENT_UNIFORM_FACTOR
+  TextButton parallelSwitch{"MULTICORE"};
+  std::unique_ptr<BA> parallelA;
+#endif
   std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
   ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;
   std::unique_ptr<FileChooser> chooser;
@@ -213,6 +287,9 @@ public:
    auto toggle=[this](TextButton& b,Colour colour){
     b.setClickingTogglesState(true);b.setColour(TextButton::buttonOnColourId,colour);face.addAndMakeVisible(b);
    };
+#ifdef TRIDENT_UNIFORM_FACTOR
+   toggle(parallelSwitch,Colour(0xff6dd6b1));parallelA=std::make_unique<BA>(p.state,"Parallel amps",parallelSwitch);
+#endif
    auto dial=[&](Dial& d,String key,String label,Colour colour,bool fader=false){
     d.slider.setName(p.state.getParameter(key)->getName(100));d.label.setFont(FontOptions(14.f,Font::bold));d.label.setText(label.toUpperCase(),dontSendNotification);d.label.setJustificationType(Justification::centred);d.label.setColour(Label::textColourId,Colour(0xffe3e2dc));
     d.slider.setSliderStyle(fader?Slider::LinearVertical:Slider::RotaryHorizontalVerticalDrag);d.slider.setTextBoxStyle(fader?Slider::TextBoxBelow:Slider::NoTextBox,false,76,20);
@@ -314,7 +391,11 @@ public:
    g.drawLine(52,44,52,67,4);
    label("TRIDENT",92,11,183,64,39,paper);
    label("PARALLEL AMP MIXER",287,21,215,25,16,paper);
+   #ifdef TRIDENT_UNIFORM_FACTOR
+   label("LIGHT / "+String(uniformFactor)+"x "+uniformLabel,287,45,215,22,14,Colour(0xffafb4b6));
+#else
    label(preFactor==2?"LIGHT  /  2× PREAMP":"LIGHT  /  1× PREAMP",287,45,215,22,14,Colour(0xffafb4b6));
+#endif
    for(int i=0;i<count;++i){
     auto& lane=strips[i];int x=18+484*i;auto c=colours[i];
     led(g,524+166*i,44,c,lane.on.getToggleState());
@@ -358,6 +439,9 @@ public:
     d.slider.setBounds(cx-size/2,cy-size/2,size,size);
     d.label.setBounds(cx-labelWidth/2,cy+size/2,labelWidth,16);
    };
+#ifdef TRIDENT_UNIFORM_FACTOR
+   parallelSwitch.setBounds(969,29,145,30);
+#endif
    input.slider.setBounds(1129,7,74,74);input.label.setBounds(1205,32,88,24);
    output.slider.setBounds(1294,7,74,74);output.label.setBounds(1370,32,96,24);
    for(int i=0;i<count;++i){
