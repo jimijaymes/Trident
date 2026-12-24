@@ -1,5 +1,6 @@
 #pragma once
 #include "TridentDSP.h"
+#include "ChannelWorker.h"
 #include "UniformRate.h"
 namespace uhg::trident {
 // Preallocated input interpolation bank. Mono is derived from the two
@@ -38,27 +39,24 @@ struct UniformBank {
 inline int uniformBankIndex(int factor,bool iir){return factor==1?0:factor==2?(iir?3:1):(iir?4:2);}
 inline int uniformBankFactor(int index){return index==0?1:index==1||index==3?2:4;}
 inline processing::RateFilter uniformBankFilter(int index){return index>=3?processing::RateFilter::Allpass:processing::RateFilter::ShortFIR;}
-// Persistent lane workers; callback never locks a mutex, allocates, creates a
-// thread or buffers an additional block. If a worker has not claimed a job,
-// the callback can take it. Once claimed, it must complete before mixing.
-// Host scheduling can still exceed a real-time deadline.
-class LaneWorkers{
- struct Job{std::atomic<int> state{0};UniformAmp* amp=nullptr;const double* in=nullptr;float* out=nullptr;int n=0;};
- Job jobs[3];std::thread workers[2];std::atomic<bool> quit{false};std::atomic<unsigned> epoch{0};std::mutex sleepMutex;std::condition_variable wake;
- bool claim(int i){auto& j=jobs[i];int expected=1;if(!j.state.compare_exchange_strong(expected,2,std::memory_order_acq_rel))return false;
-  j.amp->process(j.out,j.in,j.n);j.state.store(0,std::memory_order_release);return true;}
+// Render active lanes only. No extra hand-off for solo or an empty rack.
+class LaneWorkers {
+ processing::ChannelWorker helpers[2];
 public:
- ~LaneWorkers(){stop();}
- void start(){stop();quit=false;epoch=0;for(int k=0;k<2;k++)workers[k]=std::thread([this,k]{unsigned seen=0;while(!quit.load(std::memory_order_acquire)){
-  const auto current=epoch.load(std::memory_order_acquire);if(current!=seen){seen=current;claim(k+1);}
-  std::unique_lock<std::mutex> lock(sleepMutex);wake.wait_for(lock,std::chrono::milliseconds(2),[&]{return quit.load(std::memory_order_acquire)||epoch.load(std::memory_order_acquire)!=seen;});
- }});}
- void stop(){quit=true;wake.notify_all();for(auto& t:workers)if(t.joinable())t.join();}
+ void start(){for(auto& h:helpers)h.start();}
+ void stop(){for(auto& h:helpers)h.stop();}
+ template<class F> void dispatch(const std::array<UniformAmp*,3>& amps,bool parallel,F& fn){
+  int active[3],count=0;
+  for(int i=0;i<3;++i)if(amps[i])active[count++]=i;
+  if(!parallel||count<2){for(int i=0;i<count;++i)fn(active[i]);return;}
+  // The callback owns the last audible amp, normally Emerald.
+  for(int i=0;i<count-1;++i)helpers[i].offer(fn,active[i]);
+  fn(active[count-1]);
+  for(int i=0;i<count-1;++i)helpers[i].finish();
+ }
  void run(const std::array<UniformAmp*,3>& a,const std::array<const double*,3>& x,const std::array<float*,3>& y,int n,bool parallel){
-  if(!parallel){for(int i=0;i<3;i++)if(a[i])a[i]->process(y[i],x[i],n);return;}
-  for(int i=0;i<3;i++){auto& j=jobs[i];j.amp=a[i];j.in=x[i];j.out=y[i];j.n=n;j.state.store(a[i]?1:0,std::memory_order_release);}
-  epoch.fetch_add(1,std::memory_order_release);wake.notify_all();claim(0);claim(1);claim(2);
-  for(int i=0;i<3;i++)while(jobs[i].state.load(std::memory_order_acquire)!=0)std::this_thread::yield();
+  auto process=[&](int i){a[i]->process(y[i],x[i],n);};
+  dispatch(a,parallel,process);
  }
 };
 }
