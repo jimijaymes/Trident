@@ -1,29 +1,37 @@
 # Uniform oversampling audition
 
-The legacy target remains the default (0.1.14). The separate 0.1.15 targets
-process the routed input with common interpolation, followed by each lane's
-pedal, existing Light preamp and power solver at one rate, then identical
-decimation ahead of each lane's native-rate IR and post-processing.
-The console remains at host rate. No circuit values or gain compensation change.
+TRIDENT 0.1.16 Uniform (VST3 code Tus1) is the default plugin target on this
+experimental branch: one shared input interpolation bank, each pedal,
+existing Light preamp and power solver at the selected rate, and identical
+decimation ahead of each lane's independent native-rate IR and post-processing.
+Console remains at host rate. No circuit changes or gain compensation.
 
-Build separately, e.g.:
+Build:
 ```
-cmake -S . -B build-uniform2 -DTRIDENT_UNIFORM_FACTOR=2 -DTRIDENT_UNIFORM_FILTER=FIR
-cmake --build build-uniform2 --config Release --target Trident_VST3
+cmake -S . -B build-uniform
+cmake --build build-uniform --config Release --target Trident_VST3
 ```
-Factors 1, 2, 4, 8 and filter FIR (33 taps) or IIR (existing allpass)
-have distinct VST3 identities. FIR converter delays are 0, 16, 24, 28 host
-samples, respectively; IIR is approximately 0, 2, 3, 3 at low frequencies
-and has frequency-dependent phase. These are not IR or host buffer delays.
+
+The header controls select 1x, 2x, 3x, 4x and Short FIR/HIIR. Default 2x FIR.
+HIIR is a binary halfband allpass and cannot implement 3x. 3x uses a 61-tap
+Kaiser-windowed thirdband FIR (beta 6.5, unit gain with phase sums 1/3);
+the filter selector is disabled at 1x and 3x, preserving the preference
+when returning to 2x/4x. FIR converter delays: 0, 16, 20, 24 host samples.
+HIIR: 0, about 2, 20 (FIR), about 3 host samples. IIR delay varies by frequency.
+Latency is updated when the active bank changes; host PDC behavior must be
+verified in Cubase. The six banks are preprepared; only the selected one is
+processed. A 64-sample output transition mitigates clicks. Inactive circuit
+states are retained, so use between takes, not as an automatable live effect.
+The 0.1.14 legacy ID remains available with TRIDENT_SELECTABLE_OS=OFF.
+The fixed 0.1.15 audition targets remain available with
+TRIDENT_UNIFORM_FACTOR=1/2/4/8 and TRIDENT_UNIFORM_FILTER=FIR/IIR.
 
 Optional MULTICORE (off by default): two persistent workers and the callback
-share three lane jobs. No extra audio block is buffered; the callback may
-claim unclaimed work but must await already claimed jobs. Offline is serial.
-Thread scheduling and callback deadline spikes remain a release blocker.
-Do not assume reduced wall time means reduced total CPU.
+share three lane jobs. No additional audio block buffered. Deadline spikes
+remain a release blocker; offline renders serially.
 
-Tests: direct C++ DSP test passed 24 factor/filter/rate combinations (44.1,
-48, 96 kHz), including finite output, FIR impulse delay, and exact serial
-versus worker output. Legacy DSP test passed. JUCE processor syntax checked;
-no linked Windows VST3 or DAW timing validation yet. Full-load alias, response,
-CPU and callback deadline comparison are still required before production.
+Validation: direct DSP checks passed 30 factor/filter/rate configurations
+(including 8x fixed trials), at 44.1/48/96 kHz, integer FIR impulse delays,
+finite outputs, exact serial/parallel output parity. Bank selection and
+switching smoke test, JUCE processor syntax checked. Windows VST3 link and
+DAW PDC/deadline, audio switching, full response and alias tests remain pending.
