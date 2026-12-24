@@ -1,3 +1,4 @@
+#include "RackStyle.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include "TridentDSP.h"
@@ -13,8 +14,8 @@ constexpr int preFactor=2;
 constexpr int preFactor=1;
 #endif
 const char* names[count]={"AMERICAN DIAMOND","VELOCIRAPTOR","EMERALD"};
-const char* voices[count]={"Modern","Modded 80s","Modern 50W power"};
-const Colour colours[count]={Colour(0xffbb6260),Colour(0xffdca766),Colour(0xff68b8a7)};
+
+const Colour colours[count]={Colour(0xffff8173),Colour(0xffe9b56d),Colour(0xff6dd6b1)};
 String id(int i,const char* key){return "lane"+String(i+1)+"_"+key;}
 class Trident final:public AudioProcessor {
  using Conv=dsp::Convolution;
@@ -172,7 +173,7 @@ public:
   for(int i=0;i<count;++i){MemoryBlock bytes;bytes.fromBase64Encoding(tree.getProperty(id(i,"IR")).toString());if(!lanes[i].ir.queue(bytes,tree.getProperty(id(i,"IRName")).toString()))lanes[i].ir.queue({},{});tree.removeProperty(id(i,"IR"),nullptr);tree.removeProperty(id(i,"IRName"),nullptr);}
   state.replaceState(tree);
  }
- const String getName() const override{return preFactor==2?"TRIDENT 0.1.13 2x":"TRIDENT 0.1.13";}
+ const String getName() const override{return preFactor==2?"TRIDENT 0.1.14 2x":"TRIDENT 0.1.14";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 8.1;}
  int getNumPrograms()override{return 1;}int getCurrentProgram()override{return 0;}void setCurrentProgram(int)override{}
@@ -181,21 +182,45 @@ public:
  struct Editor final:AudioProcessorEditor,private Timer {
   using SA=AP::SliderAttachment;using BA=AP::ButtonAttachment;using CA=AP::ComboBoxAttachment;
   Trident& owner;
+  rack::Style style;
+  static constexpr int width=1480,height=1120;
+  struct Face final:Component {
+   Editor& editor;
+   explicit Face(Editor& e):editor(e){}
+   void paint(Graphics& g)override{editor.drawRack(g);}
+  } face{*this};
   struct Dial {Label label;Slider slider;std::unique_ptr<SA> attach;};
-  struct Strip {std::array<Dial,6> amps;std::array<Dial,3> pedal;ToggleButton pedalOn{"OD"},pedalOpen{"Open 16V"};std::unique_ptr<BA> pedalOnA,pedalOpenA;Dial resonance;std::array<Dial,5> mix;ToggleButton on{"On"},solo{"Solo"},invert{"Ø"},cabBypass{"Cab bypass"},boost{"Boost"};ComboBox input,emeraldMode,pedalType,blackMode;std::unique_ptr<CA> typeA,blackA;TextButton load{"Load IR"};Label file;std::unique_ptr<BA> onA,soloA,invertA,bypassA,boostA;std::unique_ptr<CA> inputA,emeraldVoiceA;};
+  struct Strip {
+   std::array<Dial,6> amps;
+   std::array<Dial,3> pedal;
+   std::array<Dial,5> mix;
+   Dial resonance;
+   TextButton pedalOn{"OD"},on{"ON"},solo{"SOLO"},invert{"Ø"},cabBypass{"CAB BYPASS"},load{"LOAD IR"};
+   ComboBox input,pedalType;
+   rack::Bank blackMode,pedalOpen,boost,emeraldMode;
+   Label file;
+   std::unique_ptr<CA> inputA,typeA;
+   std::unique_ptr<BA> pedalOnA,onA,soloA,invertA,bypassA;
+  };
   std::array<Strip,count> strips;Dial input,output;
-  ToggleButton consoleEQ{"EQ"},consoleIron{"Iron"};std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
-  ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;std::unique_ptr<FileChooser> chooser;
+  TextButton consoleEQ{"EQ"},consoleIron{"IRON"};
+  std::unique_ptr<BA> eqA,ironA;std::array<Dial,4> consoleDials;
+  ComboBox lowSelect,midSelect,hpSelect;std::unique_ptr<CA> lowA,midA,hpA;
+  std::unique_ptr<FileChooser> chooser;
+  ~Editor()override{stopTimer();setLookAndFeel(nullptr);}
   Editor(Trident& p):AudioProcessorEditor(p),owner(p){
-   setSize(1050,958);
-   setColour(Slider::textBoxTextColourId,Colour(0xffe3e2dc));
-   setColour(Slider::textBoxBackgroundColourId,Colour(0xff161c20));
-   setColour(Slider::textBoxOutlineColourId,Colour(0xff49525b));
+   setLookAndFeel(&style);addAndMakeVisible(face);face.setSize(width,height);
+   auto toggle=[this](TextButton& b,Colour colour){
+    b.setClickingTogglesState(true);b.setColour(TextButton::buttonOnColourId,colour);face.addAndMakeVisible(b);
+   };
    auto dial=[&](Dial& d,String key,String label,Colour colour,bool fader=false){
-    d.label.setText(label,dontSendNotification);d.label.setJustificationType(Justification::centred);d.label.setColour(Label::textColourId,Colour(0xffe3e2dc));
-    d.slider.setSliderStyle(fader?Slider::LinearVertical:Slider::RotaryHorizontalVerticalDrag);d.slider.setTextBoxStyle(Slider::TextBoxBelow,false,64,20);
-    d.slider.setColour(Slider::rotarySliderFillColourId,colour);d.slider.setColour(Slider::trackColourId,colour);d.slider.setColour(Slider::thumbColourId,colour);
-    d.attach=std::make_unique<SA>(p.state,key,d.slider);addAndMakeVisible(d.label);addAndMakeVisible(d.slider);
+    d.slider.setName(p.state.getParameter(key)->getName(100));d.label.setFont(FontOptions(14.f,Font::bold));d.label.setText(label.toUpperCase(),dontSendNotification);d.label.setJustificationType(Justification::centred);d.label.setColour(Label::textColourId,Colour(0xffe3e2dc));
+    d.slider.setSliderStyle(fader?Slider::LinearVertical:Slider::RotaryHorizontalVerticalDrag);d.slider.setTextBoxStyle(fader?Slider::TextBoxBelow:Slider::NoTextBox,false,76,20);
+    if(!fader)d.slider.setPopupDisplayEnabled(true,true,this);
+    else d.slider.setTextValueSuffix(" dB");
+    d.slider.setColour(Slider::rotarySliderFillColourId,colour);d.slider.setColour(Slider::trackColourId,colour);d.slider.setColour(Slider::thumbColourId,rack::metal);
+    d.slider.setColour(Slider::rotarySliderOutlineColourId,rack::paper);
+    d.attach=std::make_unique<SA>(p.state,key,d.slider);face.addAndMakeVisible(d.label);face.addAndMakeVisible(d.slider);
    };
    dial(input,"input","Input dB",Colour(0xffa4afb3));dial(output,"output","Output dB",Colour(0xffa4afb3));
    const char* ampFields[]={"Gain","Bass","Mid","Treble","Master","Presence"};
@@ -204,73 +229,166 @@ public:
    for(int i=0;i<count;++i){
     auto& s=strips[i];for(int k=0;k<6;++k)dial(s.amps[k],id(i,ampFields[k]),ampFields[k],colours[i]);
     dial(s.pedal[0],id(i,"Pedal drive"),"Drive",colours[i]);dial(s.pedal[1],id(i,"Pedal tone"),"Tone",colours[i]);dial(s.pedal[2],id(i,"Pedal level"),"Level",colours[i]);
-    s.pedalOnA=std::make_unique<BA>(p.state,id(i,"Pedal on"),s.pedalOn);s.pedalOpenA=std::make_unique<BA>(p.state,id(i,"Pedal open"),s.pedalOpen);
+    toggle(s.pedalOn,Colour(0xffff8468));
+    s.pedalOn.setName(String(names[i])+" Drive enabled");
+    s.pedalOnA=std::make_unique<BA>(p.state,id(i,"Pedal on"),s.pedalOn);
     s.pedalType.addItemList({"Yellow Drive","Black Drive"},1);
     s.typeA=std::make_unique<CA>(p.state,id(i,"Pedal type"),s.pedalType);
-    s.blackMode.addItemList({"Stock 9V","Open 12V","Fat Blue 12V"},1);
-    s.blackA=std::make_unique<CA>(p.state,id(i,"Black mode"),s.blackMode);
-    addChildComponent(s.blackMode);
-    addAndMakeVisible(s.pedalType);
-    addAndMakeVisible(s.pedalOn);addAndMakeVisible(s.pedalOpen);
+    s.blackMode.bind(p.state,id(i,"Black mode"),{"STOCK 9V","OPEN 12V","FAT BLUE 12V"},rack::paper);
+    s.pedalOpen.bind(p.state,id(i,"Pedal open"),{"STOCK 9V","OPEN 16V"},rack::paper);
+    face.addChildComponent(s.blackMode);face.addChildComponent(s.pedalOpen);
+    face.addAndMakeVisible(s.pedalType);
+    s.pedalOn.onStateChange=[this,i]{face.repaint(18+484*i,223,155,43);};
+    s.pedalType.onChange=[this,i]{refreshPedal(i);};
+    refreshPedal(i);
     for(int k=0;k<5;++k)dial(s.mix[k],id(i,mixFields[k]),mixLabels[k],colours[i],k==4);
+    for(int k=0;k<4;++k){
+     s.mix[k].slider.setPopupDisplayEnabled(false,false,nullptr);
+     s.mix[k].slider.setTextBoxStyle(Slider::TextBoxBelow,false,74,20);
+    }
+    for(auto* b:{&s.on,&s.solo,&s.invert,&s.cabBypass})toggle(*b,colours[i]);
+    s.on.onStateChange=[this]{face.repaint(0,0,width,88);};
     s.onA=std::make_unique<BA>(p.state,id(i,"On"),s.on);s.soloA=std::make_unique<BA>(p.state,id(i,"Solo"),s.solo);s.invertA=std::make_unique<BA>(p.state,id(i,"Invert"),s.invert);s.bypassA=std::make_unique<BA>(p.state,id(i,"Cab bypass"),s.cabBypass);
-    for(auto* item:{&s.on,&s.solo,&s.invert,&s.cabBypass})addAndMakeVisible(*item);
-    if(i==2){dial(s.resonance,id(i,"Resonance"),"Resonance",colours[i]);s.emeraldMode.addItemList(StringArray{"Modern","Classic"},1);s.emeraldVoiceA=std::make_unique<CA>(p.state,id(i,"Boutique voice"),s.emeraldMode);addAndMakeVisible(s.emeraldMode);}
-    if(i==1){s.boostA=std::make_unique<BA>(p.state,id(i,"Boost"),s.boost);addAndMakeVisible(s.boost);}
-    s.input.addItemList(StringArray{"Mono sum","Left input","Right input"},1);s.inputA=std::make_unique<CA>(p.state,id(i,"Input"),s.input);addAndMakeVisible(s.input);
-    s.file.setColour(Label::textColourId,Colour(0xffaab8bb));s.file.setJustificationType(Justification::centredLeft);addAndMakeVisible(s.file);addAndMakeVisible(s.load);
+    if(i==2){
+     dial(s.resonance,id(i,"Resonance"),"Resonance",colours[i]);
+     s.emeraldMode.bind(p.state,id(i,"Boutique voice"),{"MODERN","CLASSIC"},colours[i]);face.addAndMakeVisible(s.emeraldMode);
+    }
+    if(i==1){s.boost.bind(p.state,id(i,"Boost"),{"BOOST OFF","BOOST ON"},colours[i]);face.addAndMakeVisible(s.boost);}
+    s.input.addItemList(StringArray{"Mono sum","Left input","Right input"},1);s.inputA=std::make_unique<CA>(p.state,id(i,"Input"),s.input);face.addAndMakeVisible(s.input);
+    s.file.setColour(Label::textColourId,Colour(0xffaab8bb));s.file.setJustificationType(Justification::centredLeft);face.addAndMakeVisible(s.file);face.addAndMakeVisible(s.load);
     s.load.onClick=[this,i]{
      chooser=std::make_unique<FileChooser>("Choose cabinet impulse response",File{},"*.wav;*.aiff;*.aif;*.flac");
      Component::SafePointer<Editor> safe(this);
      chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[safe,i](const FileChooser& fc){if(safe){auto f=fc.getResult();if(f.existsAsFile()&&!safe->owner.loadIR(i,f))AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"IR not loaded","Choose a readable audio impulse of at most 262144 samples.");}});
     };
    }
-   eqA=std::make_unique<BA>(p.state,"Console EQ",consoleEQ);ironA=std::make_unique<BA>(p.state,"Console iron",consoleIron);addAndMakeVisible(consoleEQ);addAndMakeVisible(consoleIron);
-   auto select=[&](ComboBox& b,std::unique_ptr<CA>& a,const char* key,StringArray options){b.addItemList(options,1);a=std::make_unique<CA>(p.state,key,b);addAndMakeVisible(b);};
+   toggle(consoleEQ,rack::brass);toggle(consoleIron,rack::brass);
+   eqA=std::make_unique<BA>(p.state,"Console EQ",consoleEQ);ironA=std::make_unique<BA>(p.state,"Console iron",consoleIron);
+   auto select=[&](ComboBox& b,std::unique_ptr<CA>& a,const char* key,StringArray options){b.addItemList(options,1);a=std::make_unique<CA>(p.state,key,b);face.addAndMakeVisible(b);};
    select(lowSelect,lowA,"Low freq",{"60 Hz","110 Hz","220 Hz"});select(midSelect,midA,"Mid freq",{"360 Hz","700 Hz","1.6 kHz","3.2 kHz","4.8 kHz"});select(hpSelect,hpA,"Console HP",{"HP off","50 Hz","80 Hz","120 Hz"});
    auto brass=Colour(0xffd3b388);
    dial(consoleDials[0],"Console low","Low dB",brass);dial(consoleDials[1],"Console mid","Mid dB",brass);dial(consoleDials[2],"Console high","12 kHz dB",brass);dial(consoleDials[3],"Iron drive","Drive dB",brass);
+   for(int k=0;k<4;++k)consoleDials[k].slider.setColour(Slider::thumbColourId,Colour(k==3?0xffb34839:0xff56718a));
+   setResizable(true,true);setResizeLimits(888,672,2220,1680);
+   if(auto* bounds=getConstrainer())bounds->setFixedAspectRatio(double(width)/height);
+   auto* display=Desktop::getInstance().getDisplays().getPrimaryDisplay();
+   const int units=display?jlimit(6,10,jmin(display->userArea.getWidth()/148,(display->userArea.getHeight()-90)/112)):8;
+   setSize(148*units,112*units);
    startTimerHz(4);timerCallback();
   }
-  void timerCallback()override{for(int i=0;i<count;++i){auto& lane=strips[i];const bool black=lane.pedalType.getSelectedId()==2;
-    lane.pedalOpen.setVisible(!black);lane.blackMode.setVisible(black);lane.pedal[1].label.setText(black?"Filter":"Tone",dontSendNotification);auto n=owner.irName(i);strips[i].file.setText(n.isEmpty()?"No IR — amp only":n,dontSendNotification);}}
-  void paint(Graphics& g)override{
-   g.fillAll(Colour(0xff11161a));g.setColour(Colour(0xffe5dfd2));g.setFont(FontOptions(30.f,Font::bold));g.drawText("TRIDENT",24,10,230,44,Justification::centredLeft);
-   g.setFont(FontOptions(13.f));g.setColour(Colour(0xffa7b2b5));g.drawText(preFactor==2?"PARALLEL AMP MIXER / LIGHT / 2X PRE":"PARALLEL AMP MIXER / LIGHT / 1X",25,52,330,20,Justification::centredLeft);
-   for(int i=0;i<count;++i){
-    int x=18+i*340;auto r=Rectangle<float>(float(x),90,334,740);
-    g.setColour(Colour(0xff20282d));g.fillRoundedRectangle(r,8);g.setColour(colours[i].withAlpha(.5f));g.drawRoundedRectangle(r,8,1);
-    g.setColour(colours[i]);g.fillRoundedRectangle(Rectangle<float>(float(x+10),100,314,5),2);
-    g.setFont(FontOptions(17.f,Font::bold));g.drawText(names[i],x+10,112,314,25,Justification::centred);
-    g.setFont(FontOptions(13.f));g.setColour(Colour(0xffaab5b8));g.drawText(voices[i],x+10,138,314,20,Justification::centred);
-    g.setColour(Colour(0xff28352c));g.fillRoundedRectangle(Rectangle<float>(float(x+10),190,314,94),6);
-    g.setColour(Colour(0xffa7cc9d));g.setFont(FontOptions(12.f,Font::bold));
-    g.setColour(Colour(0xff141b20));g.fillRoundedRectangle(Rectangle<float>(float(x+10),529,314,290),6);
-    g.setColour(colours[i]);g.setFont(FontOptions(12.f,Font::bold));g.drawText("CABINET / BLEND",x+22,537,200,19,Justification::centredLeft);
+  void refreshPedal(int i){
+   auto& s=strips[i];bool black=s.pedalType.getSelectedId()==2;
+   s.pedalOpen.setVisible(!black);s.blackMode.setVisible(black);
+   s.pedal[1].label.setText(black?"FILTER":"TONE",dontSendNotification);
+   s.pedal[1].slider.setName(String(names[i])+(black?" Filter":" Tone"));
+   for(auto& d:s.pedal){
+    auto ink=black?rack::paper:rack::ink;
+    d.label.setColour(Label::textColourId,ink);
+    d.slider.setColour(Slider::rotarySliderOutlineColourId,ink);
+    d.slider.setColour(Slider::rotarySliderFillColourId,rack::paper);
    }
-   g.setColour(Colour(0xff302a25));g.fillRoundedRectangle(18,838,1014,112,8);
-   g.setColour(Colour(0xffd3b388));g.setFont(FontOptions(15.f,Font::bold));g.drawText("CONSOLE BUS",30,847,145,25,Justification::centredLeft);
-   g.setFont(FontOptions(12.f));g.drawText("High-pass",556,874,100,18,Justification::centred);
-   g.drawText("Output iron",704,847,150,22,Justification::centred);
+   face.repaint(18+484*i,158,476,165);
+  }
+  void timerCallback()override{
+   for(int i=0;i<count;++i){
+    auto& s=strips[i];
+    if(s.blackMode.isVisible()!=(s.pedalType.getSelectedId()==2))refreshPedal(i);
+    auto n=owner.irName(i);s.file.setText(n.isEmpty()?"No IR — amp only":n,dontSendNotification);
+   }
+  }
+  void paint(Graphics& g)override{g.fillAll(rack::ink);}
+  void drawRack(Graphics& g){
+   using namespace rack;
+   auto label=[&](String t,int x,int y,int w,int h,float size,Colour c,bool centre=false){
+    g.setColour(c);g.setFont(FontOptions(size,Font::bold));
+    g.drawFittedText(t,x,y,w,h,centre?Justification::centred:Justification::centredLeft,1);
+   };
+   g.fillAll(Colour(0xff0e1012));
+   plate(g,{0,0,width,88},Colour(0xff2a2d31),Colour(0xff16181a),0);
+   g.setColour(paper);
+   for(int i=-1;i<=1;++i){
+    float x=52+i*16;
+    g.drawLine(x,24,x,44,4);g.drawLine(x,44,52,55,4);
+    g.drawLine(x-4,29,x,22,2);g.drawLine(x+4,29,x,22,2);
+   }
+   g.drawLine(52,44,52,67,4);
+   label("TRIDENT",92,11,183,64,39,paper);
+   label("PARALLEL AMP MIXER",287,21,215,25,16,paper);
+   label(preFactor==2?"LIGHT  /  2× PREAMP":"LIGHT  /  1× PREAMP",287,45,215,22,14,Colour(0xffafb4b6));
+   for(int i=0;i<count;++i){
+    auto& lane=strips[i];int x=18+484*i;auto c=colours[i];
+    led(g,524+166*i,44,c,lane.on.getToggleState());
+    label(i==0?"DIAMOND":names[i],540+i*166,30,149,28,15,c);
+    auto panel=[&](int y,int h,Colour a,Colour b){
+     plate(g,Rectangle<int>(x,y,476,h).toFloat(),a,b,6);
+    };
+    panel(101,49,Colour(0xff34373a),Colour(0xff222629));
+    g.setColour(c);g.fillRoundedRectangle(float(x+1),103,5,45,2);
+    label("0"+String(i+1),x+17,107,44,36,22,c);
+    const bool black=lane.pedalType.getSelectedId()==2;
+    panel(158,165,Colour(black?0xff3c3f42:0xfff0c555),Colour(black?0xff222325:0xffbd8a2f));
+    label("DRIVE",x+17,166,135,24,14,black?paper:ink);
+    led(g,x+135,245,Colour(0xffff705b),lane.pedalOn.getToggleState());
+    label("PEDAL MOD",x+17,282,98,26,14,black?paper:ink);
+    g.setColour(Colours::black.withAlpha(.35f));g.fillRect(x+14,269,448,1);
+    panel(339,318,Colour(0xff2d3033),Colour(0xff1e2125));
+    plate(g,Rectangle<int>(x,339,476,58).toFloat(),c.interpolatedWith(ink,.48f),c.interpolatedWith(ink,.77f));
+    g.setColour(c);g.fillRect(x+4,339,468,2);
+    screw(g,x+16,368);screw(g,x+460,368);
+    label(names[i],x+30,344,416,46,27,paper,true);
+    g.setColour(Colour(0xff131618));g.fillRoundedRectangle(float(x+9),597,458,50,4);
+    if(i==0){label("AMP VOICE",x+23,600,165,44,14,paper);label("MODERN",x+310,600,140,44,18,c,true);}
+    if(i==1)label("MODDED 80s",x+23,600,190,44,17,c);
+    panel(670,246,Colour(0xff282e32),Colour(0xff181d20));
+    label("CABINET  /  BLEND",x+17,678,225,30,16,c);
+    g.setColour(ink);g.fillRoundedRectangle(float(x+16),717,345,30,4);
+    g.setColour(Colour(0xff494e51));g.fillRect(x+333,763,1,136);
+   }
+   plate(g,{18,931,1444,170},Colour(0xff374757),Colour(0xff202c37),7);
+   for(int x:{34,1446})for(int y:{947,1085})screw(g,x,y);
+   label("CONSOLE BUS",55,957,195,44,22,paper,true);
+   label("HIGH-PASS",866,941,160,26,15,paper,true);
+   label("OUTPUT IRON",1100,960,173,44,19,paper,true);
+   g.setColour(Colour(0xff52616b));g.fillRect(1068,954,1,123);
   }
   void resized()override{
-   auto place=[](Dial& d,Rectangle<int> r){d.label.setBounds(r.removeFromTop(20));d.slider.setBounds(r);};
-   place(input,{835,3,88,80});place(output,{936,3,88,80});
+   const float scale=jmin(getWidth()/float(width),getHeight()/float(height));
+   face.setTransform(AffineTransform::scale(scale).translated((getWidth()-scale*width)*.5f,(getHeight()-scale*height)*.5f));
+   auto place=[](Dial& d,int cx,int cy,int size,int labelWidth=118){
+    d.slider.setBounds(cx-size/2,cy-size/2,size,size);
+    d.label.setBounds(cx-labelWidth/2,cy+size/2,labelWidth,16);
+   };
+   input.slider.setBounds(1129,7,74,74);input.label.setBounds(1205,32,88,24);
+   output.slider.setBounds(1294,7,74,74);output.label.setBounds(1370,32,96,24);
    for(int i=0;i<count;++i){
-    auto& s=strips[i];int x=18+i*340;
-    s.on.setBounds(x+15,162,62,24);s.solo.setBounds(x+81,162,64,24);s.input.setBounds(x+152,160,165,28);
-    if(i==1){s.input.setBounds(x+212,160,105,28);s.boost.setBounds(x+143,162,68,24);}
-    s.pedalType.setBounds(x+12,191,126,23);s.pedalOn.setBounds(x+139,191,54,22);s.pedalOpen.setBounds(x+202,191,115,22);s.blackMode.setBounds(x+194,191,128,23);
-    for(int k=0;k<3;++k)place(s.pedal[k],{x+14+k*102,213,100,68});
-    for(int k=0;k<6;++k)place(s.amps[k],{x+14+(k%3)*102,290+(k/3)*77,100,76});if(i==2){place(s.resonance,{x+14,444,100,76});s.emeraldMode.setBounds(x+133,469,136,27);}
-    s.load.setBounds(x+22,561,78,28);s.file.setBounds(x+108,561,200,28);
-    s.cabBypass.setBounds(x+22,593,112,24);s.invert.setBounds(x+142,593,55,24);
-    for(int k=0;k<4;++k)place(s.mix[k],{x+21+(k%2)*99,627+(k/2)*89,96,86});
-    place(s.mix[4],{x+229,627,81,176});
+    auto& s=strips[i];int x=18+484*i;
+    s.input.setBounds(x+65,110,156,30);s.on.setBounds(x+284,111,76,28);s.solo.setBounds(x+366,111,94,28);
+    s.pedalType.setBounds(x+16,193,158,30);s.pedalOn.setBounds(x+16,231,96,28);
+    s.blackMode.setBounds(x+118,280,342,30);s.pedalOpen.setBounds(x+118,280,342,30);
+    for(int k=0;k<3;++k)place(s.pedal[k],x+232+91*k,207,66,87);
+    for(int k=0;k<6;++k)place(s.amps[k],x+88+150*(k%3),446+96*(k/3),78);
+    if(i==1)s.boost.setBounds(x+230,606,226,32);
+    if(i==2){
+     s.resonance.slider.setBounds(x+16,598,48,48);s.resonance.label.setBounds(x+68,610,130,24);
+     s.emeraldMode.setBounds(x+230,606,226,32);
+    }
+    s.cabBypass.setBounds(x+285,679,116,28);s.invert.setBounds(x+407,679,51,28);
+    s.load.setBounds(x+369,718,90,28);s.file.setBounds(x+21,717,335,30);
+    for(int k=0;k<4;++k){
+     auto& d=s.mix[k];const int cx=x+53+k*80;
+     d.label.setBounds(cx-40,765,80,23);
+     d.slider.setBounds(cx-39,790,78,103);
+    }
+    s.mix[4].label.setBounds(x+345,755,120,20);s.mix[4].slider.setBounds(x+359,775,92,124);
    }
-   consoleEQ.setBounds(32,875,105,24);consoleIron.setBounds(704,875,80,24);
-   lowSelect.setBounds(180,846,105,26);midSelect.setBounds(303,846,105,26);hpSelect.setBounds(556,895,100,26);
-   place(consoleDials[0],{180,874,105,72});place(consoleDials[1],{303,874,105,72});place(consoleDials[2],{426,874,105,72});place(consoleDials[3],{860,849,120,94});
+   consoleEQ.setBounds(91,1014,122,33);consoleIron.setBounds(1124,1014,122,33);
+   lowSelect.setBounds(280,1055,130,30);midSelect.setBounds(485,1055,130,30);
+   hpSelect.setBounds(883,993,126,30);
+   for(int k=0;k<3;++k){
+    consoleDials[k].label.setBounds(265+205*k,941,160,26);
+    consoleDials[k].slider.setBounds(305+205*k,969,80,80);
+   }
+   place(consoleDials[3],1350,1005,92);
   }
  };
  AudioProcessorEditor* createEditor()override{return new Editor(*this);}

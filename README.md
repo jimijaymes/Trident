@@ -1,4 +1,4 @@
-# TRIDENT 0.1.13 — Feedback-corrected pedal prototype
+# TRIDENT 0.1.14 — Parallel amp mixer
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 
@@ -85,3 +85,11 @@ Removed the inherited 0.60 output multiplier from all Black modes (+4.44 dB at n
 The 1k current limiter, 4.7 uF coupling capacitor and 1M load feed a forward diode equation with series resistance. Representative room-temperature curves approximate the Vishay 1N4148, Kingbright WP7113ID and KPT-1608VBC-D datasheets. These are estimates without reverse breakdown, thermal drift or junction capacitance. A representative 1 uF output coupling capacitor into 100k blocks DC from asymmetric clipping. Level remains passive with no makeup gain.
 
 At 48 kHz, 1 kHz sine, 0.05 FS peak, open Filter and full Level, Open at Drive 0.30 delivered +16.38 dB at both 12 and 16 V. At maximum Drive the 16 V trial delivered about 0.26 dB more. Op-amp clipping and harmonics can still differ. With Filter halfway at Drive 0.13 the 100k Stock circuit is slightly louder and more distorted than the mods. Both mods exceed its output at 0.20.
+
+## 0.1.14 — Hardware editor
+
+The three lanes keep the same signal path and parameter IDs as 0.1.13. Each lane starts with routing, On and Solo. The pedal panel contains the drive selector, OD enable and a separate row of pedal mods. Switching between Yellow and Black recalls each pedal's own mode. The amp's switches are below its six main controls. Velociraptor has Boost Off/On, Emerald has Resonance and Modern/Classic, and American Diamond has a fixed Modern voice.
+
+Each cabinet panel holds the IR file, bypass, polarity, filters, alignment, pan and level fader. The blue console strip controls the shared EQ, high-pass and output iron. Hover or drag a rotary control to see its value. The mixer readouts remain editable.
+
+The editor opens at a size based on the display and resizes proportionally from 888 × 672 to 2220 × 1680. Both Light builds have separate release IDs so earlier audition versions can stay installed. A host may list 0.1.14 separately from earlier releases.

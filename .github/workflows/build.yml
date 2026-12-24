@@ -27,6 +27,6 @@ jobs:
           ctest --test-dir "${{ runner.temp }}/trident-build" -C Release --output-on-failure
       - uses: actions/upload-artifact@v4
         with:
-          name: TRIDENT-0.1.13-${{ matrix.quality }}-Windows-x64-VST3
+          name: TRIDENT-0.1.14-${{ matrix.quality }}-Windows-x64-VST3
           path: ${{ runner.temp }}/trident-build/Trident_artefacts/Release/VST3/
           if-no-files-found: error
