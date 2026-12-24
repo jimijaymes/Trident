@@ -151,7 +151,7 @@ template<bool LightSolver> struct EngineImpl {
  SupplyNetwork<2> boutiquePiHT{};bool preparedBoutiqueSupply=false;SupplyTrialCoefficients trialSupplyCoeff{}; SupplyTrialState trialSupplyState{};
  TransformerCoreSpec trialCore{};TransformerCompanion trialMag{};double trialPrimaryV=0.,ironCapV=0.;TransformerParasitics trialParasitics{};int preparedParasitics=0;
  double preparedIronLeak=-1.;bool preparedIronResistive=false;int preparedSupplyTrial=-1;double preparedMains=0.,preparedFilter=0.;
- struct ScreenSeeds { double a=-1.,b=-1.; };
+ struct ScreenSeeds { double a=-1.,b=-1.,g1=0.,g2=0.,k1=0.,k2=0.; };
  void reset(){previousPrimary=previousFeedback=0.;trialSupplyState.reset();boutiquePiHT.reset();preparedBoutiqueSupply=false;preparedSupplyTrial=-1;preparedIronLeak=-1.;preparedIronResistive=false;trialPrimaryV=ironCapV=0.;preparedParasitics=0;feedbackSlope=-1.;previousFeedbackValid=false;auditInput={};auditOutput={};sagCurrentSum=sagScreenSum=0;sagCount=0;preamp={};vintagePreamp={};ac50Preamp={};emeraldPreamp={};paraReady=false;pi={};piSupplyNode=0.;rectoPiInputCap=rectoFilterA=rectoFilterB=0.;grid1={};grid2={};magI=0;presenceNet={};supply=circuit.B;screen=circuit.screen;fb=fbLow=flux=leak=capV=indI=coilI=bassZ=trebleZ=prev=gridBlock=peakPlate=0;active=controls.tube;outputDC=boutiqueCath2=cathodeV=cutState=modernState=0;ready=false;economyLow=economyHigh=economyCap=economyInd=economyCoil=lossI=economyLossI=0;}
  // Provisional EL84 local rail conditioning; native EL84 hosts remain unchanged.
  double el84PlateDrop(PowerModel m,Tube t,const Circuit& q) const {return t==Tube::EL84&&m!=PowerModel::BritishDiamond30&&m!=PowerModel::AmericanDiamondMini?std::max(0.,q.B-350.):0.;}
@@ -629,7 +629,7 @@ template<bool LightSolver> struct EngineImpl {
  testGrid1=g1;testGrid2=g2;
 #endif
  // Solve plate/screen current against the same instantaneous reflected voltage.
- struct Branch {double ip,is,dp=0.;};
+ struct Branch {double ip,is,dp=0.,ipG=0.;};
  const double localPlate=std::max(0.,supply-el84PlateDrop(m,active,q));
  const double localScreen=std::max(0.,screen-el84ScreenDrop(m,active,q));
  const double gridBase1=coeff.u0+g1-t.vg,gridBase2=coeff.u0+g2-t.vg;
@@ -651,7 +651,7 @@ template<bool LightSolver> struct EngineImpl {
 #ifdef UHG_ISOLATION
   testScreenResidual=std::max(testScreenResidual,err);
 #endif
-  return Branch{c.ip,c.is,c.dp};
+  return Branch{c.ip,c.is,c.dp,c.ipG};
  }
  const double screenScale=screenAvailable/t.mu;const double screenPow=std::pow(screenScale/coeff.u0,1.5);const double screenK=q.screenR*coeff.share/coeff.ref/t.vs*t.ia*screenPow;
 const double plateV=vp-cathodeV;const double p=std::max(0.,plateV);const double expPlate=valveExp.get(p/t.knee);const double collect=1+2*expPlate;const double gridBase=second?gridBase2:gridBase1;auto emit=[&](double vs){double u=std::max(0.,gridBase+(vs-t.vs)/t.mu);return t.ia*(u/coeff.u0)*std::sqrt(u/coeff.u0);};double lastEmission=0.;if(controls.powerTrial&131072){double emission=emit(screenAvailable);return Branch{emission*(1-expPlate)/coeff.plateRef*std::max(0.,1+(p-t.va)/coeff.plateSlopeDen),emission*coeff.share*collect/coeff.ref*screenAvailable/t.vs};}auto screenAt=[&](double vs){lastEmission=emit(vs);return lastEmission*coeff.share*collect/coeff.ref*std::max(0.,vs)/t.vs;};if(!controls.eco&&!(controls.powerTrial&0x2000000u)&&screenAvailable>1e-6){const double w=(gridBase+(screenAvailable-t.vs)/t.mu)/screenScale;const double k=(controls.powerTrial&0x1000000u)?screenK*collect:q.screenR*coeff.share*collect/coeff.ref/t.vs*t.ia*screenPow;if(w<=0)return Branch{0.,0.};if(w<=16&&k>=0&&k<=64){double z=screenAvailable*lightEmission.get(w,k);double cur=screenAt(z);double err=z+q.screenR*cur-screenAvailable;
@@ -707,6 +707,12 @@ const double plateV=vp-cathodeV;const double p=std::max(0.,plateV);const double 
   // The feedback replay can reuse the preceding root as a numerical seed,
   // not a physical state. A bracket guards cutoff and sharp knees.
   double z=primarySeed?std::clamp(*primarySeed,lo,hi):0.;
+  // Previous replay only. Predict the primary root from both grid changes.
+  // Discard large or out-of-bracket corrections near clipping.
+  if(seeds&&seeds->a>=0.&&primarySeed){
+   const double delta=seeds->k1*(g1-seeds->g1)-seeds->k2*(g2-seeds->g2);
+   if(std::abs(delta)<64.&&z+delta>lo&&z+delta<hi)z+=delta;
+  }
   for(int k=0;k<56;++k){
    const double f=residual(z);
    if(std::abs(f)<((controls.powerTrial&0x4000000u)?.01:powerTolerance())){lo=hi=z;break;}
@@ -723,7 +729,10 @@ const double plateV=vp-cathodeV;const double p=std::max(0.,plateV);const double 
 #ifdef UHG_ISOLATION
  testPrimaryResidual=std::abs(((i1-i2)*q.pairs*.5-magHistory+reflectedHistory/loadZ)*reflectedZ-primaryV);
 #endif
- if(t.coupledPowerLaw&&seeds)*seeds={powerSeed1,powerSeed2};
+ if(t.coupledPowerLaw&&seeds){
+  const double k=q.pairs*.5*reflectedZ/(1.+q.pairs*.25*reflectedZ*(a1.dp+a2.dp));
+  *seeds={powerSeed1,powerSeed2,g1,g2,k*a1.ipG,k*a2.ipG};
+ }
  peakPlate=std::max(peakPlate,std::max(i1,i2)*localPlate);
  double screens=(a1.is+a2.is)*q.pairs;measuredPlate1=i1;measuredPlate2=i2;measuredScreen=screens;if(m==PowerModel::Boutique){const double k=dt/220e-6,den=1.+k/360.;cathodeV=clamp((cathodeV+k*(i1+a1.is))/den,0.,80.);boutiqueCath2=clamp((boutiqueCath2+k*(i2+a2.is))/den,0.,80.);}else if(cathodeBias){double ck=250e-6;cathodeV=clamp((cathodeV+dt*((i1+i2)*q.pairs+screens)/ck)/(1+dt/(controls.ac30CathodeR*ck)),0.,80.);}double current=(i1+i2)*q.pairs+screens+.008;
  if(!trialSupplyActive()){
@@ -849,4 +858,3 @@ const double plateV=vp-cathodeV;const double p=std::max(0.,plateV);const double 
 using Engine=EngineImpl<false>;
 using LightEngine=EngineImpl<true>;
 }
-
