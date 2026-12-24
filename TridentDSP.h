@@ -19,7 +19,7 @@ inline std::array<float,2> pan(float p,float db,bool stereo) {
 }
 struct Settings {
  double gain=.65,bass=.5,mid=.5,treble=.5,master=.35,presence=.5,resonance=.5;
- bool enabled=true,solo=false,polarity=false,bypassCab=false,boost=false,emeraldBoutique=false;
+ bool enabled=true,solo=false,polarity=false,bypassCab=false,boost=false,emeraldBoutique=false,emeraldLoose=false;
  PedalSettings pedal;
  Input input=Input::Mono;
  float level=-9.f,pan=0.f,hp=70.f,lp=10000.f,delayMs=0.f;
@@ -31,8 +31,8 @@ inline Controls ampControls(int id,const Settings& s,bool iron=true) {
  if(id==0){c.preamp=PreampModel::AmericanDiamond;c.rectoVoice=AmericanDiamondVoice::EarlyRed;}
  else if(id==1){c.preamp=PreampModel::BritishGold;c.joseArchitecture=BritishGoldArchitecture::Velociraptor;c.velociraptor={s.boost,false,VelociraptorVoicing::Modded80s,false,false};c.marshallModern=true;c.joseEra=JoseEra::Open;c.kongTight=false;}
  else {c.preamp=PreampModel::Emerald;c.emeraldVoice=s.emeraldBoutique?EmeraldVoice::Boutique:EmeraldVoice::HighGain;c.resonance=s.resonance;
-  // Fixed physical feedback resistor near midpoint of Modern damping range.
-  c.diamondFeedbackR=115000.;c.diamondPresenceC=330e-9;c.diamondResonanceC=4.7e-9;}
+  // Two switched physical feedback resistors; presence/resonance stay independent.
+  c.diamondFeedbackR=s.emeraldLoose?200000.:80000.;c.diamondPresenceC=330e-9;c.diamondResonanceC=4.7e-9;}
  // Match UHG Power-edition iron families. Keep legacy supply and bias.
  if(iron){c.transformerTrial=true;c.ironProfileOverride=id==2?3:5;c.ironParasitics=true;c.ironLeakageH=id==2?.0065:.00797;}
  return c;
