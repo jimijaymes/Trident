@@ -77,7 +77,8 @@ struct PowerSoftTable {
  }
 };
 inline const PowerSoftTable powerSoft{};
-struct PowerTubeCurrents {double ip,is,ds,dp=0.,dipDs=0.,disDp=0.;};
+// ipG and isG are grid derivatives. powerLoaded folds screen sag into ipG.
+struct PowerTubeCurrents {double ip,is,ds,dp=0.,dipDs=0.,disDp=0.,ipG=0.,isG=0.;};
 inline PowerTubeCurrents powerCurrents(Tube kind,double vp,double vg,double vs,bool smooth=false){
  const bool plateActive=vp>=0.;vp=std::max(0.,vp);vs=std::max(0.,vs);
  const auto& f=powerProfile(kind);
@@ -87,7 +88,7 @@ inline PowerTubeCurrents powerCurrents(Tube kind,double vp,double vg,double vs,b
  double contact=f.contact,screenGain=f.ds;
  if(vs<50.&&contact!=0.){double t=vs*.02;screenGain+=.04*contact*(1.-t);contact*=t*(2.-t);}
  double v=vg+f.da*vp+f.ds*vs+contact,u=std::max(0.,v),du=v>0.?screenGain:0.,duDp=v>0.?f.da:0.;
- if(vs>0.){double w=f.soft*vs,x=v/w,d=0.,y=powerSoft.get(x,d,smooth);u=w*y;du=screenGain*d+f.soft*(y-x*d);duDp=f.da*d;}
+ double dg=v>0.?1.:0.;if(vs>0.){double w=f.soft*vs,x=v/w,d=0.,y=powerSoft.get(x,d,smooth);dg=d;u=w*y;du=screenGain*d+f.soft*(y-x*d);duDp=f.da*d;}
  if(u<=0.)return {};
  double root=std::sqrt(u),ik=f.k*u*root,den=vp+vs,derivative=0.;
  // Guard the unmeasured near-zero electrode-voltage corner: no collection
@@ -102,7 +103,7 @@ inline PowerTubeCurrents powerCurrents(Tube kind,double vp,double vg,double vs,b
  if(vs<1.){daDs=daDs*vs-(1.-a);daDp*=vs;a=1.-(1.-a)*vs;}
  // d(Is)/d(Vs) for the existing implicit per-tube screen resistor.
  double is=ik*(1.-a),ds=dik*(1.-a)-ik*daDs;
- return {ik*a,is,ds,plateActive?dikDp*a+ik*daDp:0.,dik*a+ik*daDs,plateActive?dikDp*(1.-a)-ik*daDp:0.};
+ const double ig=scale*dg*std::min(1.,den);return {ik*a,is,ds,plateActive?dikDp*a+ik*daDp:0.,dik*a+ik*daDs,plateActive?dikDp*(1.-a)-ik*daDp:0.,ig*a,ig*(1.-a)};
 }
 inline PowerTubeCurrents powerLoaded(Tube kind,double vp,double vg,double available,double resistance,double& residual,double* seed=nullptr){
  available=std::max(0.,available);residual=0.;
@@ -112,7 +113,7 @@ inline PowerTubeCurrents powerLoaded(Tube kind,double vp,double vg,double availa
  // Safeguarded Newton: screen-current monotonicity gives a bracket; no allocations.
  for(int j=0;j<14;++j){
   c=powerCurrents(kind,vp,vg,z);double e=z+resistance*c.is-available;residual=std::abs(e);
-  if(residual<1e-7){if(seed)*seed=z;c.dp-=c.dipDs*resistance*c.disDp/(1.+resistance*c.ds);return c;}
+  if(residual<1e-7){if(seed)*seed=z;c.ipG-=c.dipDs*resistance*c.isG/(1.+resistance*c.ds);c.dp-=c.dipDs*resistance*c.disDp/(1.+resistance*c.ds);return c;}
   if(e>0.)hi=z;else lo=z;
   double next=z-e/(1.+resistance*c.ds);
   // At cutoff the exact root can be the supply rail. Recheck its
@@ -120,7 +121,7 @@ inline PowerTubeCurrents powerLoaded(Tube kind,double vp,double vg,double availa
   z=(hi==available&&next>=hi&&lo<hi)?hi:(next>lo&&next<hi?next:(lo+hi)*.5);
  }
  if(seed)*seed=std::clamp(available-resistance*c.is,0.,available);
- c.dp-=c.dipDs*resistance*c.disDp/(1.+resistance*c.ds);return c;
+ c.ipG-=c.dipDs*resistance*c.isG/(1.+resistance*c.ds);c.dp-=c.dipDs*resistance*c.disDp/(1.+resistance*c.ds);return c;
 }
 inline PowerTubeCurrents el34Currents(double vp,double vg,double vs){return powerCurrents(Tube::EL34,vp,vg,vs);}
 inline PowerTubeCurrents el34Loaded(double vp,double vg,double available,double r,double& residual,double* seed=nullptr){return powerLoaded(Tube::EL34,vp,vg,available,r,residual,seed);}
@@ -144,4 +145,3 @@ inline const TriodeLoadTable triodeLoad{};
 inline double triodeCurrent(double vp,double vg){ // ECC83S: 1.2mA, 1.6mS, mu 100 at 250V/-2V.
  double u=std::max(0.,1.125+vg+2+(vp-250)/100);return .0012*(u/1.125)*std::sqrt(u/1.125)*std::clamp(vp/10.,0.,1.);}
 }
-
