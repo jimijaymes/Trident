@@ -174,10 +174,19 @@ class Trident final:public AudioProcessor {
    if(!lane.mix.audible())continue;
    uniform[i].set(i,s);lane.post.set(s);jobs[i]=&uniform[i];source[i]=sharedInput.get(s.input,stereoIn);dest[i]=laneScratch[i].getWritePointer(0);
   }
-  laneWorkers.run(jobs,source,dest,n,parallelOn->load()>.5f&&!isNonRealtime());
-  for(int i=0;i<count;i++){if(!jobs[i])continue;auto& lane=lanes[i];const auto& s=settings[i];auto& buf=laneScratch[i];auto* w=buf.getWritePointer(0);
-   if(!s.bypassCab)lane.ir.process(buf,n);
-   for(int j=0;j<n;j++){float v=lane.post.tick(w[j])*(s.polarity?-1.f:1.f);float unused=0;lane.mix.mix(v,left[j],right?right[j]:unused);}
+  auto processLane=[&](int i){
+   ScopedNoDenormals guard;
+   auto& lane=lanes[i];auto* w=dest[i];
+   jobs[i]->process(w,source[i],n);
+   if(!settings[i].bypassCab)lane.ir.process(laneScratch[i],n);
+   const float polarity=settings[i].polarity?-1.f:1.f;
+   for(int j=0;j<n;j++)w[j]=lane.post.tick(w[j])*polarity;
+  };
+  laneWorkers.dispatch(jobs,parallelOn->load()>.5f,processLane);
+  // Preserve summation order and keep writes to the output on the callback.
+  for(int i=0;i<count;i++)if(jobs[i]){
+   float unused=0;
+   for(int j=0;j<n;j++)lanes[i].mix.mix(dest[i][j],left[j],right?right[j]:unused);
   }
 #else
   for(int i=0;i<count;++i){
@@ -277,7 +286,7 @@ public:
  const String getName() const override{
 #ifdef TRIDENT_UNIFORM_FACTOR
  #ifdef TRIDENT_SELECTABLE_OS
-  return "TRIDENT 0.1.20";
+  return "TRIDENT 0.1.21";
  #else
   return "TRIDENT 0.1.15 Uniform "+String(uniformFactor)+"x "+uniformLabel;
  #endif
