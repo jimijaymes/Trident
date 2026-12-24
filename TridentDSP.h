@@ -32,7 +32,7 @@ inline Controls ampControls(int id,const Settings& s,bool iron=true) {
  else if(id==1){c.preamp=PreampModel::BritishGold;c.joseArchitecture=BritishGoldArchitecture::Velociraptor;c.velociraptor={s.boost,false,VelociraptorVoicing::Modded80s,false,false};c.marshallModern=true;c.joseEra=JoseEra::Open;c.kongTight=false;}
  else {c.preamp=PreampModel::Emerald;c.emeraldVoice=s.emeraldBoutique?EmeraldVoice::Boutique:EmeraldVoice::HighGain;c.resonance=s.resonance;
   // Two switched physical feedback resistors; presence/resonance stay independent.
-  c.diamondFeedbackR=s.emeraldLoose?200000.:80000.;c.diamondPresenceC=330e-9;c.diamondResonanceC=4.7e-9;}
+  c.diamondFeedbackR=s.emeraldLoose?330000.:80000.;c.diamondPresenceC=330e-9;c.diamondResonanceC=4.7e-9;}
  // Match UHG Power-edition iron families. Keep legacy supply and bias.
  if(iron){c.transformerTrial=true;c.ironProfileOverride=id==2?3:5;c.ironParasitics=true;c.ironLeakageH=id==2?.0065:.00797;}
  return c;
