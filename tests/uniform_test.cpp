@@ -22,7 +22,8 @@ int main(){
      s.process(left,right,n,true);
      std::array<UniformAmp*,3> ac{},bc{};std::array<const double*,3>x{};std::array<float*,3> ay{},by{};
      for(int i=0;i<3;i++){ac[i]=&(*serial)[i];bc[i]=&(*parallel)[i];x[i]=s.get(static_cast<Input>(i),true);ay[i]=a[i];by[i]=b[i];}
-     if(j==3){ac[1]=bc[1]=nullptr;} // skip disabled lane, identical state on both paths
+     // All eight active-lane masks, including empty and all solo combinations.
+     for(int lane=0;lane<3;lane++)if(!(j&(1<<lane)))ac[lane]=bc[lane]=nullptr;
      workers.run(ac,x,ay,n,false);workers.run(bc,x,by,n,true);
      for(int i=0;i<3;i++)if(ac[i])for(int k=0;k<n;k++){check(std::isfinite(a[i][k])&&a[i][k]==b[i][k],"thread parity");peakAmp=std::max(peakAmp,std::abs(double(a[i][k])));}
     }
