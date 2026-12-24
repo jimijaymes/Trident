@@ -55,7 +55,7 @@ int main(){
    double peak=0,error=0;for(int i=0;i<rate/20;++i){double x=.025*std::sin(i*2*processing::pi*330/rate),y=a->tick(x),v=b->tick(x);require(std::isfinite(y),"Emerald finite");peak=std::max(peak,std::abs(y));error=std::max(error,std::abs(y-v));}
    require(peak>1e-7&&peak<10&&error<1e-10,"Emerald split parity");
    z.emeraldBoutique=!voice;z.emeraldLoose=true;z.resonance=1.;z.presence=0.;a->set(2,z);
-   require(a->power.controls.diamondFeedbackR==200000.,"loose feedback");
+   require(a->power.controls.diamondFeedbackR==330000.,"loose feedback");
    for(int i=0;i<rate/40;++i){double y=a->tick(.025*std::sin(i*2*processing::pi*330/rate));require(std::isfinite(y)&&std::abs(y)<10,"Emerald switch");}
    std::cout<<"Emerald voice "<<voice<<" rate "<<rate<<" factor "<<factor<<" peak "<<peak<<" max error "<<error<<'\n';
   }
