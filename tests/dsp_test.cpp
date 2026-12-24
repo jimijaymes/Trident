@@ -51,10 +51,11 @@ int main(){
    Settings z;z.emeraldBoutique=voice;z.presence=.5;z.resonance=.5;
    auto a=std::make_unique<AmpLane>();auto b=std::make_unique<Reference>();
    a->prepare(rate,2,z,factor);b->prepare(rate,2,z,factor,true);
-   require(a->power.controls.diamondFeedbackR==115000.&&a->power.controls.diamondPresenceC==330e-9&&a->power.controls.diamondResonanceC==4.7e-9,"fixed modern feedback");
+   require(a->power.controls.diamondFeedbackR==80000.&&a->power.controls.diamondPresenceC==330e-9&&a->power.controls.diamondResonanceC==4.7e-9,"tight modern feedback");
    double peak=0,error=0;for(int i=0;i<rate/20;++i){double x=.025*std::sin(i*2*processing::pi*330/rate),y=a->tick(x),v=b->tick(x);require(std::isfinite(y),"Emerald finite");peak=std::max(peak,std::abs(y));error=std::max(error,std::abs(y-v));}
    require(peak>1e-7&&peak<10&&error<1e-10,"Emerald split parity");
-   z.emeraldBoutique=!voice;z.resonance=1.;z.presence=0.;a->set(2,z);
+   z.emeraldBoutique=!voice;z.emeraldLoose=true;z.resonance=1.;z.presence=0.;a->set(2,z);
+   require(a->power.controls.diamondFeedbackR==200000.,"loose feedback");
    for(int i=0;i<rate/40;++i){double y=a->tick(.025*std::sin(i*2*processing::pi*330/rate));require(std::isfinite(y)&&std::abs(y)<10,"Emerald switch");}
    std::cout<<"Emerald voice "<<voice<<" rate "<<rate<<" factor "<<factor<<" peak "<<peak<<" max error "<<error<<'\n';
   }

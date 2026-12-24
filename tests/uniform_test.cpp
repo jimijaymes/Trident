@@ -42,5 +42,17 @@ int main(){
     for(float y:a[lane])check(std::isfinite(y)&&std::abs(y)<10,"bank switch bounds");}
   }
   std::cout<<"Selectable bank switching passed\n";
+  // Both voicings, both physical feedback values, every production rate and filter.
+  for(int rate:{44100,48000,96000})for(int factor:{1,2,4})for(auto filter:{RateFilter::ShortFIR,RateFilter::Allpass})for(bool classic:{false,true}){
+   if(factor==1&&filter==RateFilter::Allpass)continue;
+   Settings z;z.emeraldBoutique=classic;UniformAmp amp;SharedInput src;src.prepare(n,factor,filter);amp.prepare(rate,2,z,factor,filter);
+   for(bool loose:{false,true,false}){
+    z.emeraldLoose=loose;amp.set(2,z);check(amp.power.controls.diamondFeedbackR==(loose?200000.:80000.),"Emerald feedback resistance");
+    check(amp.power.controls.diamondPresenceC==330e-9&&amp.power.controls.diamondResonanceC==4.7e-9,"Emerald caps unchanged");
+    for(int j=0;j<8;++j){for(int i=0;i<n;++i)left[i]=.08f*std::sin((i+j*n)*.11);src.process(left,left,n,false);
+     amp.process(a[0],src.get(Input::Mono,false),n);for(float y:a[0])check(std::isfinite(y)&&std::abs(y)<10,"Emerald damping switch bounds");}
+   }
+  }
+  std::cout<<"Emerald damping: 30 configurations and live switch smoke passed\n";
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
