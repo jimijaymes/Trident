@@ -78,10 +78,10 @@ class Trident final:public AudioProcessor {
  AudioBuffer<float> dry,scratch;
 #ifdef TRIDENT_UNIFORM_FACTOR
  #ifdef TRIDENT_SELECTABLE_OS
- std::array<UniformBank,6> banks;
+ std::array<UniformBank,5> banks;
  int activeBank=0,fadeRemaining=0;float lastOut[2]{},fadeFrom[2]{};
  std::atomic<float>* osFactorParam=nullptr;std::atomic<float>* osFilterParam=nullptr;
- int requestedBank()const{return uniformBankIndex(1+int(osFactorParam->load()),osFilterParam->load()>.5f);}
+ int requestedBank()const{return uniformBankIndex(1<<juce::jlimit(0,2,int(osFactorParam->load())),osFilterParam->load()>.5f);}
  #else
  UniformBank fixedBank;
  #endif
@@ -134,7 +134,7 @@ class Trident final:public AudioProcessor {
 #ifdef TRIDENT_UNIFORM_FACTOR
   p.add(std::make_unique<AudioParameterBool>(ParameterID{"Parallel amps",1},"Parallel amps",false));
  #ifdef TRIDENT_SELECTABLE_OS
-  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Oversampling",1},"Oversampling",StringArray{"1x","2x","3x","4x"},1));
+  p.add(std::make_unique<AudioParameterChoice>(ParameterID{"Oversampling",1},"Oversampling",StringArray{"1x","2x","4x"},1));
   p.add(std::make_unique<AudioParameterChoice>(ParameterID{"OS filter",1},"OS filter",StringArray{"Short FIR","HIIR"},0));
  #endif
 #endif
@@ -224,7 +224,7 @@ public:
 #ifdef TRIDENT_UNIFORM_FACTOR
   laneWorkers.stop();std::array<Settings,count> startSettings;for(int i=0;i<count;++i)startSettings[i]=get(i);
  #ifdef TRIDENT_SELECTABLE_OS
-  for(int i=0;i<6;++i)banks[i].prepare(rate,capacity,startSettings,uniformBankFactor(i),uniformBankFilter(i));
+  for(int i=0;i<5;++i)banks[i].prepare(rate,capacity,startSettings,uniformBankFactor(i),uniformBankFilter(i));
   activeBank=requestedBank();fadeRemaining=0;lastOut[0]=lastOut[1]=0;
  #else
   fixedBank.prepare(rate,capacity,startSettings,uniformFactor,uniformFilter);
@@ -277,7 +277,7 @@ public:
  const String getName() const override{
 #ifdef TRIDENT_UNIFORM_FACTOR
  #ifdef TRIDENT_SELECTABLE_OS
-  return "TRIDENT 0.1.16 Uniform";
+  return "TRIDENT 0.1.17";
  #else
   return "TRIDENT 0.1.15 Uniform "+String(uniformFactor)+"x "+uniformLabel;
  #endif
@@ -334,9 +334,9 @@ public:
 #ifdef TRIDENT_UNIFORM_FACTOR
    toggle(parallelSwitch,Colour(0xff6dd6b1));parallelA=std::make_unique<BA>(p.state,"Parallel amps",parallelSwitch);
  #ifdef TRIDENT_SELECTABLE_OS
-   for(int i=1;i<=4;++i)osFactorSelect.addItem(String(i)+"x",i);
+   for(int i=0;i<3;++i)osFactorSelect.addItem(String(1<<i)+"x",i+1);
    osFilterSelect.addItem("Short FIR",1);osFilterSelect.addItem("HIIR",2);
-   osFactorSelect.setName("Oversampling");osFilterSelect.setName("Oversampling filter");osFilterSelect.setTooltip("HIIR at 2x/4x; 3x uses thirdband FIR");
+   osFactorSelect.setName("Oversampling");osFilterSelect.setName("Oversampling filter");osFilterSelect.setTooltip("HIIR at 2x/4x; bypass at 1x");
    face.addAndMakeVisible(osFactorSelect);face.addAndMakeVisible(osFilterSelect);
    osFA=std::make_unique<CA>(p.state,"Oversampling",osFactorSelect);osTA=std::make_unique<CA>(p.state,"OS filter",osFilterSelect);
  #endif
@@ -419,7 +419,7 @@ public:
   }
   void timerCallback()override{
  #ifdef TRIDENT_SELECTABLE_OS
-   const bool useFilter=osFactorSelect.getSelectedId()==2||osFactorSelect.getSelectedId()==4;
+   const bool useFilter=osFactorSelect.getSelectedId()>1;
    osFilterSelect.setEnabled(useFilter);face.repaint(286,42,216,43);
  #endif
    for(int i=0;i<count;++i){
@@ -448,7 +448,7 @@ public:
    label("PARALLEL AMP MIXER",287,21,215,25,16,paper);
    #ifdef TRIDENT_UNIFORM_FACTOR
     #ifdef TRIDENT_SELECTABLE_OS
-   if(osFactorSelect.getSelectedId()==3)label("3x uses FIR",287,69,215,15,11,Colour(0xffafb4b6));
+   
  #else
    label("LIGHT / "+String(uniformFactor)+"x "+uniformLabel,287,45,215,22,14,Colour(0xffafb4b6));
  #endif
