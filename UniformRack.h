@@ -35,9 +35,9 @@ struct UniformBank {
   for(int i=0;i<3;i++)amps[i].prepare(rate,i,settings[i],f,mode);
  }
 };
-inline int uniformBankIndex(int factor,bool iir){return factor==2&&iir?4:factor==4&&iir?5:factor-1;}
-inline int uniformBankFactor(int index){return index==4?2:index==5?4:index+1;}
-inline processing::RateFilter uniformBankFilter(int index){return index>=4?processing::RateFilter::Allpass:processing::RateFilter::ShortFIR;}
+inline int uniformBankIndex(int factor,bool iir){return factor==1?0:factor==2?(iir?3:1):(iir?4:2);}
+inline int uniformBankFactor(int index){return index==0?1:index==1||index==3?2:4;}
+inline processing::RateFilter uniformBankFilter(int index){return index>=3?processing::RateFilter::Allpass:processing::RateFilter::ShortFIR;}
 // Persistent lane workers; callback never locks a mutex, allocates, creates a
 // thread or buffers an additional block. If a worker has not claimed a job,
 // the callback can take it. Once claimed, it must complete before mixing.
