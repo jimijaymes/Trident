@@ -30,11 +30,11 @@ int main(){
     std::cout<<rate<<','<<factor<<','<<int(filter)<<','<<at<<','<<peakAmp<<",exact parity\n";
    }
   }
-  // Exercise the selectable plugin's six preprepared banks and both filter
-  // preferences; 1x and 3x intentionally share their respective FIR bank.
-  auto banks=std::make_unique<std::array<UniformBank,6>>();std::array<Settings,3> settings{};
-  for(int i=0;i<6;i++)(*banks)[i].prepare(48000,n,settings,uniformBankFactor(i),uniformBankFilter(i));
-  for(int cycle=0;cycle<2;cycle++)for(int f:{1,2,3,4})for(bool iir:{false,true}){
+  // Exercise the selectable plugin's five preprepared banks and both filter
+  // preferences; 1x bypasses either preference.
+  auto banks=std::make_unique<std::array<UniformBank,5>>();std::array<Settings,3> settings{};
+  for(int i=0;i<5;i++)(*banks)[i].prepare(48000,n,settings,uniformBankFactor(i),uniformBankFilter(i));
+  for(int cycle=0;cycle<2;cycle++)for(int f:{1,2,4})for(bool iir:{false,true}){
    auto& bank=(*banks)[uniformBankIndex(f,iir)];check(bank.factor==f,"bank factor");
    check(bank.filter==((iir&&(f==2||f==4))?RateFilter::Allpass:RateFilter::ShortFIR),"bank filter");
    bank.input.process(left,right,n,true);for(int lane=0;lane<3;lane++){
