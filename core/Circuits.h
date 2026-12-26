@@ -65,9 +65,60 @@ struct PhaseInverter {
  const double a=1.5*K*std::sqrt(w)*std::clamp(vp/10.,0.,1.),b=vp<10?K*w*std::sqrt(w)/10.:0.;
  return (a*(gridSlope-1.01)-b)/(1+a*r/100.+b*r);
  }
+ // Trial: simultaneous Newton on both plate currents and the shared tail.
+ // Same current laws and load resistors; tighter residual guards than the nested path.
+ // No extra nonlinear state is advanced until all three equations converge.
+ double lastI1=0.,lastI2=0.;
+ struct PiTerms {double f,den,cath;};
+ static PiTerms jointTerms(double grid,double cath,double supply,double r,double i){
+  constexpr double K=.0012/(1.125*1.0606601717798212);
+  const double available=std::max(0.,supply-cath);
+  const double u=std::max(0.,1.125+grid-cath+2+(available-250)/100);
+  const double vp=available-i*r,w=std::max(0.,u-i*r/100.);
+  if(vp<=0.||w<=0.)return {-i,1.,0.};
+  const double root=std::sqrt(w),knee=std::clamp(vp/10.,0.,1.);
+  const double current=K*w*root;
+  const double a=1.5*K*root*knee,b=vp<10.?current/10.:0.;
+  return {current*knee-i,1.+r*(a/100.+b),-1.01*a-b};
+ }
+#ifdef UHG_PI_AUDIT
+ inline static thread_local unsigned long long jointAttempts=0,jointSuccess=0,jointIterations=0;
+#endif
+ bool solveJoint(double g1,double g2,double feedback,double supply,PhaseInverterSpec spec,double& cath,double& i1,double& i2,bool seedFromResult=false)const {
+#ifdef UHG_PI_AUDIT
+  ++jointAttempts;
+#endif
+  const double lo=std::min(0.,feedback),hi=supply;
+  if(!(hi>lo&&spec.plate1>0.&&spec.plate2>0.&&spec.tail>0.))return false;
+  double k=std::clamp(cath,lo,hi);
+  double a=std::clamp(seedFromResult?i1:lastI1,0.,std::max(0.,(supply-k)/spec.plate1));
+  double b=std::clamp(seedFromResult?i2:lastI2,0.,std::max(0.,(supply-k)/spec.plate2));
+  for(int j=0;j<8;++j){
+#ifdef UHG_PI_AUDIT
+   ++jointIterations;
+#endif
+   const auto x=jointTerms(g1,k,supply,spec.plate1,a),y=jointTerms(g2,k,supply,spec.plate2,b);
+   const double f=feedback+spec.tail*(a+b)-k;
+   if(std::abs(x.f)<1e-13&&std::abs(y.f)<1e-13&&std::abs(f)<1e-8){
+    cath=k;i1=a;i2=b;
+#ifdef UHG_PI_AUDIT
+    ++jointSuccess;
+#endif
+    return true;
+   }
+   const double va=x.f/x.den,vb=y.f/y.den,sa=x.cath/x.den,sb=y.cath/y.den;
+   const double dk=(f+spec.tail*(va+vb))/(1.-spec.tail*(sa+sb));
+   const double next=k+dk;
+   if(!std::isfinite(next)||next<lo||next>hi)return false;
+   const double na=a+va+sa*dk,nb=b+vb+sb*dk;
+   if(!std::isfinite(na)||!std::isfinite(nb))return false;
+   k=next;a=std::clamp(na,0.,std::max(0.,(supply-k)/spec.plate1));b=std::clamp(nb,0.,std::max(0.,(supply-k)/spec.plate2));
+  }
+  return false;
+ }
  double feedbackCap=0; double gridReference=0;
  double tailEstimate=0, cachedDt=0, alpha=0, cachedBias=0,cachedTail=0,gridFactor=0;
- void process(double input,double feedback,double supply,double dt,double &o1,double &o2,PhaseInverterSpec spec={},bool eco=false,double secondInput=0.){
+ void process(double input,double feedback,double supply,double dt,double &o1,double &o2,PhaseInverterSpec spec={},bool eco=false,double secondInput=0.,bool joint=false){
  if(cachedDt!=dt){cachedDt=dt;alpha=1-std::exp(-6.283185307*2*dt);}if(cachedBias!=spec.biasR||cachedTail!=spec.tail){cachedBias=spec.biasR;cachedTail=spec.tail;gridFactor=1-spec.biasR/spec.tail;}
  // Feedback node drives the tail and AC-coupled reference grid.
  const double fbAlpha=dt/(0.1+dt);feedbackCap+=fbAlpha*(feedback-feedbackCap);
@@ -76,7 +127,8 @@ struct PhaseInverter {
  double cath=initialized?std::clamp(tailEstimate,lo,hi):supply*.03;
  double prevCath=0.,prevF=0.;bool havePrev=false;
  double seed1=0.,seed2=0.;
- for(int k=0;k<(eco?14:20);++k){
+ const bool solved=joint&&initialized&&solveJoint(input+gridReference,gridFeedback+gridReference,feedback,supply,spec,cath,i1,i2);
+ if(!solved)for(int k=0;k<(eco?14:20);++k){
  double gridDC=initialized?gridReference:(cath-feedback)*gridFactor;
  i1=current(input+gridDC,cath,supply,spec.plate1,k?&seed1:nullptr);
  i2=current(gridFeedback+gridDC,cath,supply,spec.plate2,k?&seed2:nullptr);
@@ -94,7 +146,11 @@ struct PhaseInverter {
  if(std::isfinite(nr)&&nr>lo&&nr<hi)next=nr;
  prevCath=cath;prevF=f;havePrev=true;cath=next;
  }
- tailEstimate=cath;
+ // If the simultaneous solve needed the nested fallback, use the latter's
+ // converged point as a seed for a final tight residual check. Retain its
+ // original result if the refined attempt cannot meet the guard.
+ if(joint&&initialized&&!solved)solveJoint(input+gridReference,gridFeedback+gridReference,feedback,supply,spec,cath,i1,i2,true);
+ tailEstimate=cath;lastI1=i1;lastI2=i2;
  if(!initialized) gridReference=(cath-feedback)*gridFactor;
  else gridReference += dt/(0.022+dt)*((cath-feedback)*gridFactor-gridReference);
  double p1=supply-i1*spec.plate1,p2=supply-i2*spec.plate2;if(!initialized){dc1=p1;dc2=p2;initialized=true;}dc1+=alpha*(p1-dc1);dc2+=alpha*(p2-dc2);o1=dc1-p1;o2=dc2-p2;

@@ -1,0 +1,30 @@
+48000 full vs half level 6.0206 dB, stock THD 6.50744% open THD 1.20109%
+48000 zero-drive insertion gain stock 11.1375 dB open 13.1533 dB
+48000 mode 0 R10/C7 recovery 2.94994 dB; full pot insertion gain 6.13604 dB
+48000 mode 1 R10/C7 recovery 2.94994 dB; full pot insertion gain 8.6002 dB
+48000 hot input: 9V knee 87.4583%, 16V knee 74.9375%, RMS change 5.23066 dB
+48000 Black filter change 4k -18.9752 dB
+48000 Black 0 gain 8.62362 dB THD 22.4616% 100.489 ns/sample
+48000 Black 1 gain 15.8808 dB THD 19.3196% 99.5017 ns/sample
+48000 Black 2 gain 20.3425 dB THD 17.5797% 92.1226 ns/sample
+48000 Black 0 gain 8.62362 dB THD 22.4616% 103.767 ns/sample
+48000 drive 0.13 mode 1 gain 7.83399 dB THD 0.128246%
+48000 drive 0.13 mode 2 gain 7.82943 dB THD 7.02263e-07%
+48000 drive 0.2 mode 1 gain 12.8961 dB THD 4.06634%
+48000 drive 0.2 mode 2 gain 13.8094 dB THD 0.000250407%
+48000 stereo bus 48.8979 ns/stereo frame
+96000 full vs half level 6.0206 dB, stock THD 6.79361% open THD 1.34629%
+96000 zero-drive insertion gain stock 11.389 dB open 13.3988 dB
+96000 mode 0 R10/C7 recovery 2.94883 dB; full pot insertion gain 6.3056 dB
+96000 mode 1 R10/C7 recovery 2.94883 dB; full pot insertion gain 8.77202 dB
+96000 hot input: 9V knee 87.4479%, 16V knee 78.0312%, RMS change 5.23669 dB
+96000 Black filter change 4k -19.0731 dB
+96000 Black 0 gain 8.61744 dB THD 22.2643% 101.4 ns/sample
+96000 Black 1 gain 15.8869 dB THD 19.3641% 102.896 ns/sample
+96000 Black 2 gain 20.3555 dB THD 17.7508% 92.4194 ns/sample
+96000 Black 0 gain 8.61744 dB THD 22.2643% 93.1015 ns/sample
+96000 drive 0.13 mode 1 gain 7.87273 dB THD 0.129182%
+96000 drive 0.13 mode 2 gain 7.86659 dB THD 6.92803e-07%
+96000 drive 0.2 mode 1 gain 12.9313 dB THD 4.17348%
+96000 drive 0.2 mode 2 gain 13.8785 dB THD 0.000287767%
+96000 stereo bus 47.8789 ns/stereo frame

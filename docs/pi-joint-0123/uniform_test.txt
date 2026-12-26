@@ -1,0 +1,32 @@
+44100,1,2,0,0.4838,exact parity
+48000,1,2,0,0.479431,exact parity
+96000,1,2,0,0.529011,exact parity
+44100,1,1,0,0.4838,exact parity
+48000,1,1,0,0.479431,exact parity
+96000,1,1,0,0.529011,exact parity
+44100,2,2,16,0.647635,exact parity
+48000,2,2,16,0.653134,exact parity
+96000,2,2,16,0.602112,exact parity
+44100,2,1,2,0.60702,exact parity
+48000,2,1,2,0.580394,exact parity
+96000,2,1,2,0.641426,exact parity
+44100,3,2,20,0.665097,exact parity
+48000,3,2,20,0.684057,exact parity
+96000,3,2,20,0.614298,exact parity
+44100,3,1,20,0.665097,exact parity
+48000,3,1,20,0.684057,exact parity
+96000,3,1,20,0.614298,exact parity
+44100,4,2,24,0.68462,exact parity
+48000,4,2,24,0.613232,exact parity
+96000,4,2,24,0.634034,exact parity
+44100,4,1,4,0.656951,exact parity
+48000,4,1,4,0.625066,exact parity
+96000,4,1,4,0.687457,exact parity
+44100,8,2,28,0.711236,exact parity
+48000,8,2,28,0.646509,exact parity
+96000,8,2,28,0.65864,exact parity
+44100,8,1,4,0.669733,exact parity
+48000,8,1,4,0.693135,exact parity
+96000,8,1,4,0.657607,exact parity
+Selectable bank switching passed
+Emerald damping: 30 configurations and live switch smoke passed

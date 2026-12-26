@@ -1,0 +1,33 @@
+EQ cache maximum error 0; stock midpoint 0
+48000,1,0,0,peak=0.541533,split_relative_error=0
+48000,1,0,1,peak=0.547955,split_relative_error=0
+48000,1,1,0,peak=0.583174,split_relative_error=0
+48000,1,1,1,peak=0.585409,split_relative_error=0
+48000,1,2,0,peak=0.426312,split_relative_error=0
+48000,1,2,1,peak=0.431583,split_relative_error=0
+48000,2,0,0,peak=0.53987,split_relative_error=0
+48000,2,0,1,peak=0.541059,split_relative_error=0
+48000,2,1,0,peak=0.583404,split_relative_error=0
+48000,2,1,1,peak=0.585809,split_relative_error=0
+48000,2,2,0,peak=0.426458,split_relative_error=0
+48000,2,2,1,peak=0.431582,split_relative_error=0
+96000,1,0,0,peak=0.543143,split_relative_error=0
+96000,1,0,1,peak=0.549358,split_relative_error=0
+96000,1,1,0,peak=0.584549,split_relative_error=0
+96000,1,1,1,peak=0.586973,split_relative_error=0
+96000,1,2,0,peak=0.429104,split_relative_error=0
+96000,1,2,1,peak=0.431922,split_relative_error=0
+96000,2,0,0,peak=0.541507,split_relative_error=0
+96000,2,0,1,peak=0.542369,split_relative_error=0
+96000,2,1,0,peak=0.584649,split_relative_error=0
+96000,2,1,1,peak=0.587161,split_relative_error=0
+96000,2,2,0,peak=0.429184,split_relative_error=0
+96000,2,2,1,peak=0.431923,split_relative_error=0
+Emerald voice 0 rate 48000 factor 1 peak 0.343779 max error 0
+Emerald voice 1 rate 48000 factor 1 peak 0.345401 max error 0
+Emerald voice 0 rate 48000 factor 2 peak 0.343723 max error 0
+Emerald voice 1 rate 48000 factor 2 peak 0.345271 max error 0
+Emerald voice 0 rate 96000 factor 1 peak 0.343776 max error 0
+Emerald voice 1 rate 96000 factor 1 peak 0.345315 max error 0
+Emerald voice 0 rate 96000 factor 2 peak 0.354095 max error 0
+Emerald voice 1 rate 96000 factor 2 peak 0.34525 max error 0

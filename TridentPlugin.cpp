@@ -286,7 +286,7 @@ public:
  const String getName() const override{
 #ifdef TRIDENT_UNIFORM_FACTOR
  #ifdef TRIDENT_SELECTABLE_OS
-  return "TRIDENT 0.1.22";
+  return "TRIDENT 0.1.23";
  #else
   return "TRIDENT 0.1.15 Uniform "+String(uniformFactor)+"x "+uniformLabel;
  #endif

@@ -1,4 +1,6 @@
-# TRIDENT 0.1.22 — Parallel amp mixer
+# TRIDENT 0.1.23 — Parallel amp mixer
+
+The approved UHG 0.4.94 guarded simultaneous long-tailed-pair solver is now used by all three Light amp lanes. Matched tests show 14.50% median amp-lane processing saving and worst null -131.72 dB relative; 42 further live-control/overload cases had zero feedback-limit events and worst null -124.59 dB. No physical circuit, routing, iron or supply changes. See [PI validation](docs/pi-joint-0123/README.md).
 
 The common current solver incorporates UHG 0.4.93's high-precision Koren lookup for Light. The 36-case matched lane test returned a 5.24% median DSP CPU saving and worst relative null of -148.48 dB. No circuit or routing changes. The pinned core also uses UHG 0.4.91 grid derivatives to seed the next transformer voltage on feedback replays. Multicore runs each audible amp, its cabinet and post-filter as one job in the current block, including offline rendering. Mixing and console processing stay on the host thread. A single audible lane runs directly. Multicore defaults off.
 
