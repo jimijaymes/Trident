@@ -1,6 +1,6 @@
-# TRIDENT 0.1.21 — Parallel amp mixer
+# TRIDENT 0.1.22 — Parallel amp mixer
 
-The pinned core uses UHG 0.4.91 grid derivatives to seed the next transformer voltage on feedback replays. Multicore runs each audible amp, its cabinet and post-filter as one job in the current block, including offline rendering. Mixing and console processing stay on the host thread. A single audible lane runs directly. Multicore defaults off.
+The common current solver incorporates UHG 0.4.93's high-precision Koren lookup for Light. The 36-case matched lane test returned a 5.24% median DSP CPU saving and worst relative null of -148.48 dB. No circuit or routing changes. The pinned core also uses UHG 0.4.91 grid derivatives to seed the next transformer voltage on feedback replays. Multicore runs each audible amp, its cabinet and post-filter as one job in the current block, including offline rendering. Mixing and console processing stay on the host thread. A single audible lane runs directly. Multicore defaults off.
 
 Blend three fixed UHG-derived amplifier lanes for hard rock and pop punk. This is a separate VST3, not a replacement for Ultimate High Gain.
 

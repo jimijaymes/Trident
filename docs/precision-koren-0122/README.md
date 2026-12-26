@@ -1,0 +1,6 @@
+# TRIDENT 0.1.22 — shared high-precision Koren current lookup
+Selective port of UHG 0.4.93 common preamp numerical change, preserving TRIDENT-specific core topology, feedback damping, power supply/iron, pedal, IR and console processing. Production Light paths now use the faster higher precision lookup. No new amplifier or circuit changes.
+
+36 matched lane configurations: all 3 amps, both Emerald modes (Classic with Loose, Modern with Tight), 2/4/8x FIR at 48k, sine/two-tone with pedal/filtered noise, 2048 warm + 2048 measured samples, 128-frame chunks. Native serial mono amp/drive/converter processing only, no IR or GUI, thread CPU timing, GCC 14.2 x86-64 -O3 -std=c++17 -pthread -DUHG_ISOLATION. Median saving 5.24%, worst relative waveform RMS null -148.48 dB, zero feedback iteration-limit events in both. 8x test only, timings indicative and host-specific.
+
+Reproduce using precision_bench.cpp with -I checkout root (copy harness to checkout or compile with include path), executable in mktemp directory, argument output binary filename, compare aligned float32 captures and matching CSV rows. Existing dsp_test, studio, uniform_test all passed (including all 30 sample-rate/factor/filter cases, threaded parity, selectable bank switches and Emerald damping tests). Windows/Cubase build and host testing pending.
